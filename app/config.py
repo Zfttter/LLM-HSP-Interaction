@@ -22,7 +22,10 @@ if PREVIEW:
         keypath.write_text(secrets.token_hex(32))
         keypath.chmod(0o600)
     SECRET = keypath.read_text()
-RETAIN_AUDIO = not PREVIEW and os.getenv("RETAIN_AUDIO") == "yes"
+RETAIN_AUDIO = not PREVIEW and os.getenv("RETAIN_AUDIO", "yes") == "yes"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
+SUPABASE_STORAGE_KEY = os.getenv("SUPABASE_STORAGE_KEY", "")
+AUDIO_BUCKET = "hsp-audio"
 WAIT_HOURS = 0 if PREVIEW else int(os.getenv("WAIT_HOURS", "72"))
 STUDY = json.loads((ROOT / "app/HSP-live-en-v1.json").read_text())
 UI = STUDY["ui"]
@@ -45,6 +48,8 @@ if not PREVIEW:
         raise RuntimeError("Live requires HSP_DATABASE_URL (PostgreSQL) and a private SECRET_KEY.")
     if not all([*CODES.values(), *TERMS.values(), CONSENT_VERSION]) or CODES[1] == CODES[2] or WAIT_HOURS < 0:
         raise RuntimeError("Configure both notices, consent version, wait interval and distinct completion codes.")
+    if RETAIN_AUDIO and (not SUPABASE_URL.startswith("https://") or not SUPABASE_STORAGE_KEY):
+        raise RuntimeError("Audio retention requires SUPABASE_URL and SUPABASE_STORAGE_KEY.")
     if not SUPPORT.startswith("https://"):
         raise RuntimeError("Use an HTTPS support link")
 

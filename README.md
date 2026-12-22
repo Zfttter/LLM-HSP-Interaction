@@ -16,7 +16,7 @@
 - 一个 FastAPI 工程提供两个独立研究入口。共用同一研究编号，独立同意、提交状态、完成码。通过 Prolific ID 匹配。第一轮不提前展示话题、分组、分数或预测结果。完成第二轮后可查看自评分，不显示模型推断。
 - 第一轮沿用已有 BFI-44、九个人口背景与筛选问题。采用 [Gubler 等，表 2 的英文 DOES](https://doi.org/10.1080/00223891.2024.2405536)，四档，20 题。每个维度 5 题取平均，招募总分为 20–80。另有选择 4 和两条反向核查，记录偏差，不计入量表，不据此自动排除。两条反向核查是本研究附加题。按研究方案，年龄低于 18 岁、非英语母语或心理健康筛选为是时不进入回邀池。背景第 4 题使用简短的 AI 情绪支持使用频率问法。所有选项仅作描述，可选 Prefer not to say，导出为 prefer_not_to_say。分析时按未提供处理，不等同于从未使用。使用频率不影响回邀、分组或计分。
 - 第一部分屏幕题号连续为 1–23，显示第 10 题为指令核查，22、23 为反向核查。第 1–9 题对应 does_1 至 does_9，第 11–21 题对应 does_10 至 does_20。数据处理请按字段名，附加核查不计分。
-- 第二轮全程分配同一在线模型。每题只呈现当前卡片，第一条由被试发送，1–4 轮不固定追问或句数，第 5 轮追加收尾。语音和文字共用一条发送路径。仅将本题已发送的文本交给在线模型。题面作为背景。默认不保存录音、原始转写或未发送的草稿正文。记录最终文本、是否编辑、录音及编辑耗时、输入方式、朗读中止、失败重试、实际提示词和模型标识。
+- 第二轮全程分配同一在线模型。每题只呈现当前卡片，第一条由被试发送，1–4 轮不固定追问或句数，第 5 轮追加收尾。语音和文字共用一条发送路径。仅将本题已发送的文本交给在线模型。题面作为背景。正式模式默认保存随发送提交的原始录音，未发送的录音、原始转写和草稿正文不保存。记录最终文本、是否编辑、录音及编辑耗时、输入方式、朗读中止、失败重试、实际提示词和模型标识。
 - 每次实际互动后保留原有 14 项评价（包括图形亲近度）。两轮均删除 MBTI。最终反馈和研究外共享选择单独放在最后。已保存的发言在同一浏览器可恢复，未发送的草稿不会恢复。开始对话后仅凭 ID 在另一浏览器不能取回对话。
 - 提示词唯一来源为 `app/HSP-live-en-v1.json`。完整设计依据见 `PROTOCOL.md`。A 为繁忙环境，B 为社交评价，C 为事后反复回想，D 为事前担心。顺序 ABDC、BCAD、CDBA、DACB。导出中 order 索引是 0–3，position 是 1–4。
 - 新版用私有命令行和导出概览代替旧版线上管理页面。数据库采用新表，不复用旧的 HSPS、MBTI 或三话题统计，也不迁移历史记录。
@@ -39,7 +39,7 @@ python preview.py
 
 1. 设置单独的环境变量。参照 `.env.example`，正式模式设 HSP_MODE 为 live。正式存储为 PostgreSQL，可用 Supabase PostgreSQL 连接串，HSP_DATABASE_URL 需要数据库连接串而非项目 REST URL 或服务密钥。使用加密连接和具有私有 schema 权限的数据库用户。启动时创建 hsp_v2.participants 和 hsp_v2.audio。旧项目不用删表或改表。正式环境需要 HTTPS，以便安全 cookie 和录音可用。启用访问日志时避免写入带 Prolific ID 的完整网址。
 2. 使用独立生成的长随机 SECRET_KEY、两个不同的 Prolific 完成码、CONSENT_VERSION、两轮 PHASE1_NOTICE 与 PHASE2_NOTICE。网页已有英文草案与内容提示。请按实际批准文本核实资格、报酬、时长、风险、支持资源、联系方式、撤回方式、数据存储期限、第三方数据使用及共享范围。前端在各轮的说明文本后追加对应通知。SUPPORT_URL 可换为经核准的支持资源。第二轮正式上线前检查各家 API 密钥和模型 ID。默认沿用旧项目四家相应型号，未经实际云端验证。
-3. 默认 RETAIN_AUDIO=no。正式录音发送给 OpenAI 转写，被试可以编辑转写，在线聊天模型只收到最终发送文本和本题上下文。若研究计划需要原始声音进行声学分析，在首人同意前按批准范围统一设置 RETAIN_AUDIO=yes。此时额外保留随发送提交的最后一次录音，位于私有音频表，按 session_id 与 turn 对应。不要在收集中途改变设置。文字手动输入仍可用，导出 input_mode 区分两类发言。
+3. 正式默认 RETAIN_AUDIO=yes。正式录音发送给 OpenAI 转写，被试可以编辑转写，在线聊天模型只收到最终发送文本和本题上下文。若研究计划需要原始声音进行声学分析，在首人同意前按批准范围统一设置 RETAIN_AUDIO=yes。此时额外保留随发送提交的最后一次录音，原始文件位于私有 hsp-audio Bucket，路径与 MIME 类型和字节数记录在 turns.csv，按 sid、session_id、turn 对应。后端需要 SUPABASE_URL 与 SUPABASE_STORAGE_KEY（服务端 secret key 或 legacy service_role key），只设置于部署环境，不将密钥放进浏览器或仓库。上传失败时不保存成功对话，保留当前输入供重试。重复内容使用同一对象路径，失败尝试的路径也保留在 events.csv。旧音频表仍保留兼容原有记录。不要在收集中途改变设置。文字手动输入仍可用，导出 input_mode 区分两类发言。
 4. 两个 Prolific 项目使用同一部署域名。将下面路径接在 HTTPS 域名后，确保 Prolific 传入参与者编号。发布前用获准的测试账户核对两轮完成路径、回邀、语音服务、模型和撤回流程。第一轮的完成与第二轮回邀分开。
    - 第一轮 `/phase1?PROLIFIC_PID={{%PROLIFIC_PID%}}&SESSION_ID={{%SESSION_ID%}}`
    - 第二轮 `/phase2?PROLIFIC_PID={{%PROLIFIC_PID%}}&SESSION_ID={{%SESSION_ID%}}`
@@ -59,7 +59,7 @@ python manage.py export
 - 以合格样本的总分排序，两端各取最接近 27% 的整数人，中间其余全部保留为候选。并列先按种子打散，再在各层随机抽取 80 / 40 / 80。每个模型共 50 人，各层尽量平衡四种顺序。任一层人数不足时只允许查看计划。正式默认每个人提交后满 72 小时才可进入第二轮。已入选不代表已发放邀请。
 - 导出写入 `exports/环境-时间/`，每次新建。打开 **overview.html** 可查看筛选分布、模型分配及不同位置的耗时和回答长度。PRIVATE_invitations.csv 含独立联系名单，PRIVATE_first16.csv 从 16 种组合各取一名，是 200 个名额的子集。两份名单都要筛选 interval_met 为 True、started 为 False 的记录。只将选中的 prolific_id 一列填入第二轮的 [Prolific Custom allowlist](https://researcher-help.prolific.com/en/articles/445163-how-can-i-invite-specific-participants-to-my-study)，不要上传其他列或筛选结果。确认名额和名单后再发布。已发布研究的允许名单不能删除成员。Prolific 会给名单内被试发送邮件，符合条件的人也能在 [Studies 页面](https://participant-help.prolific.com/en/articles/445023-how-will-i-know-when-there-are-new-studies)查看。站内消息仅作为额外提醒。本地导出不会发送邀请。保留首批名单，避免重复邀请。
 - 仅在确认原邀请已过期、被试尚未开始第二轮时，用 `python manage.py replace --sid 研究编号` 查看同层候补。加 `--commit` 才会替换原资格并沿用相同模型与顺序。随后重新导出。回邀候选与分析表分开，需映射时仅在受控数据库中查询 pid、sid。
-- screening.csv 存每题值和四维均分，topics.csv 按题含位置、是否跳过、收尾和评价，turns.csv 存最终文本与完整模型回复，events.csv 存调用尝试及朗读事件。按 sid、session_id、turn 关联。统计普通轮时排除 closing 为 True 的记录。敏感文本仍需人工去标识，不能将导出表直接公开。导出为表格软件安全起见，对可能作为公式的文本加前缀单引号，库内保留原文。音频和 Prolific ID 不进入分析表。
+- screening.csv 存每题值和四维均分，topics.csv 按题含位置、是否跳过、收尾和评价，turns.csv 存最终文本与完整模型回复，events.csv 存调用尝试及朗读事件。按 sid、session_id、turn 关联。统计普通轮时排除 closing 为 True 的记录。敏感文本仍需人工去标识，不能将导出表直接公开。导出为表格软件安全起见，对可能作为公式的文本加前缀单引号，库内保留原文。原始音频和 Prolific ID 不进入分析表，录音对象路径可在私有 turns.csv 中关联。
 
 ## 单独进行离线评分
 

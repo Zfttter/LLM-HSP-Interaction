@@ -2,6 +2,7 @@
 import re
 import secrets
 import uuid
+from app import audio_storage
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
@@ -221,6 +222,9 @@ def send(request,data,audio,mime):
         if s.get("pending"):
             s["attempts"][-1]["status"]="expired"
         attempt=dict(id=uuid.uuid4().hex,at=store.now(),turn=n,status="sending")
+        audio_path = audio_storage.object_path(p["sid"], s["id"], n, mime, audio) if audio else None
+        if audio_path:
+            attempt["audio_path"] = audio_path
         s["pending"]=attempt
         s["attempts"].append(attempt)
         system=cfg.system_prompt(s["topic"],n)
@@ -229,6 +233,8 @@ def send(request,data,audio,mime):
     try:
         response,actual_model=providers.generate(assignment["model"],assignment["model_id"],messages,system)
         require(bool(response.strip()))
+        if audio_path:
+            audio_storage.upload(audio_path, mime, audio)
     except Exception:
         with store.edit(pid) as (p,db):
             s=study.current(p,data)
@@ -241,12 +247,10 @@ def send(request,data,audio,mime):
         require(s.get("pending",{}).get("id")==attempt["id"])
         s.pop("pending")
         s["attempts"][-1].update(status="ok",finished_at=store.now())
-        if audio:
-            store.sql(db,f"INSERT INTO {store.AUDIO} VALUES(?,?,?,?)",(s["id"],n,mime,audio))
         s["turns"].append(dict(turn=n,user=text,assistant=response,model=actual_model,system=system,
              temperature=cfg.TEMPERATURE,max_tokens=cfg.MAX_TOKENS,mode=cfg.MODE,
              closing=n==cfg.MAX_TURNS,submitted_at=attempt["at"],received_at=store.now(),
-             audio_saved=bool(audio),input_mode="voice" if data.get("voice")=="1" else "typed",
+             audio_saved=bool(audio_path),audio_path=audio_path,audio_mime=mime,audio_bytes=len(audio) if audio else 0,input_mode="voice" if data.get("voice")=="1" else "typed",
              transcript_edited=data.get("edited")=="1",
              timing={k:time_field(data,k) for k in ("first_action_ms","record_ms","edit_ms","elapsed_ms")}))
         if n==cfg.MAX_TURNS:
