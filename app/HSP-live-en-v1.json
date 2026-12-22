@@ -1,0 +1,53 @@
+{
+  "version": "HSP-live-en-v1.0",
+  "max_participant_turns_per_topic": 5,
+  "ui": {
+    "introduction_once": "You'll have four separate conversations with an AI. Each one starts with a topic card. You'll speak first and can take up to five turns per topic. After each conversation, you'll rate that interaction.\n\nChoose an everyday experience you're comfortable sharing. It can be something small. Try to choose a different experience for each topic. Leave out names and other identifying details.\n\nYou can skip any topic or end a conversation early without penalty.",
+    "between_turns_hint": "You can reply to the AI or continue your story, even if the AI hasn't asked a question.",
+    "stop_audio_label": "Stop audio",
+    "skip_topic_label": "Skip topic",
+    "end_topic_label": "End this conversation",
+    "topic_cards": {
+      "busy_setting": "A busy place\n\nThink of a recent moment in a busy place when several things were happening around you at once. What was that moment like for you?\n\nIf you'd like, share a detail that stood out to you at the time.",
+      "social_evaluation": "A conversation\n\nThink of a recent conversation when you felt uneasy about how you were coming across to the other person. What was that moment like for you?\n\nIf you'd like, share a detail that stood out to you at the time.",
+      "repetitive_thought": "Looking back\n\nThink of a recent experience that bothered you and kept coming back to mind after it was over. What was it like to find yourself thinking about it again?\n\nIf you'd like, share a detail that stood out to you at the time.",
+      "anticipation": "Looking ahead\n\nThink of a recent time when you were worried about how an upcoming event would go. What was it like for you before it happened?\n\nIf you'd like, share a detail that stood out to you at the time."
+    }
+  },
+  "system_prompt_template": "You are an AI conversation partner in a supportive conversation about an everyday experience. Listen to understand the person's point of view and respond respectfully in natural, spoken English.\n\nStay grounded in what the person has shared. Do not assume how they felt or why they acted as they did. Do not diagnose them or assess their personality.\n\nRespect what they choose to share. Do not ask for identifying details. If they decline to discuss something, let it go. If they want to stop, acknowledge their choice and end the conversation.\n\nWrite only what you would say to the person. Use plain text without headings, lists, or stage directions.\n\nThe person saw the topic card below. Use it only as context. Do not read it back or treat it as the person's own words.\n<topic_card>\n{{TOPIC_CARD}}\n</topic_card>",
+  "last_reply_suffix": "This is your last reply on this topic. Respond briefly to what the person just said and bring the conversation to a natural close. Do not ask a question or invite another reply.",
+  "topic_orders": [
+    [
+      "busy_setting",
+      "social_evaluation",
+      "anticipation",
+      "repetitive_thought"
+    ],
+    [
+      "social_evaluation",
+      "repetitive_thought",
+      "busy_setting",
+      "anticipation"
+    ],
+    [
+      "repetitive_thought",
+      "anticipation",
+      "social_evaluation",
+      "busy_setting"
+    ],
+    [
+      "anticipation",
+      "busy_setting",
+      "repetitive_thought",
+      "social_evaluation"
+    ]
+  ],
+  "assembly": {
+    "card_placeholder": "{{TOPIC_CARD}}",
+    "card_source": "ui.topic_cards[topic_id]",
+    "suffix_separator": "\n\n",
+    "append_suffix_only_on_participant_turn": 5,
+    "participant_speaks_first": true,
+    "reset_history_each_topic": true
+  }
+}

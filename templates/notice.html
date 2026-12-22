@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card"><div class="eyebrow">Study access</div><h1>Before continuing</h1><p>{{message}}</p>
+{% if preview %}<a class="btn btn-primary" href="/">Return to preview</a>{% else %}<a href="/phase{{phase}}">Return to study</a>{% endif %}</section>
+{% endblock %}

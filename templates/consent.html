@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card"><div class="eyebrow">Information &amp; consent</div>
+{% if phase==1 %}<h1>Everyday experiences</h1>
+<p>In this first study, you'll answer questions about your everyday experiences, personality and background, including a sensitive eligibility question about mental health.</p>
+<p>We use your Prolific ID to link the two visits. We may invite some participants to a separate, paid study about talking to AI in a few days. The follow-up uses a microphone and is optional. Your payment for this questionnaire is independent of the follow-up.</p>
+{% else %}<h1>Conversations with AI</h1>
+<p>You'll talk about everyday experiences with an AI and rate each conversation. The topics include social discomfort, lingering thoughts, worries and busy surroundings. This may cause mild to moderate discomfort. Choose experiences you feel comfortable discussing.</p>
+<p>The AI may make mistakes. It is not a therapist or an emergency service. You can skip a topic or end a conversation early without penalty.</p>
+<p>Your voice is sent to OpenAI for transcription. {% if retain %}The study also keeps submitted recordings for acoustic analysis.{% else %}The study database does not retain the recording.{% endif %} You can correct the transcript before sending. The chat model receives the text you send. AI replies may be read aloud using OpenAI.</p>
+<p>Researchers link your survey answers, messages, timing, edit indicators and ratings. Dialogue text may also be processed by AI models from OpenAI, Anthropic, Google and DeepSeek to estimate questionnaire traits for research. Do not give names or identifying details.</p>{% endif %}
+<p class="lines">{{notice}}</p>
+<p>Your participation is voluntary. You can stop by closing the study and contact the research team through Prolific.</p>
+<form action="/consent/{{phase}}" method="post">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label class="consent"><input type="checkbox" name="consent" value="yes" required> I have read the information above and agree to take part in this study.</label>
+<button class="btn btn-primary" type="submit">I agree &amp; continue →</button></form></section>
+{% endblock %}

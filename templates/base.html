@@ -1,21 +1,18 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}HSP Study{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/style.css?v={{ asset_v() }}" />
-  {% block head %}{% endblock %}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf }}">
+<title>Everyday experiences · Research study</title>
+<link rel="stylesheet" href="/static/css/base.css"><link rel="stylesheet" href="/static/css/study.css">
 </head>
 <body>
-  <main class="main-content">
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="site-footer">
-    <p>This study is conducted for academic research purposes only.</p>
-  </footer>
-
-  {% block scripts %}{% endblock %}
-</body>
-</html>
+<header><div class="mast">
+<svg viewBox="0 0 38 38" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 35V19Q18 6 3 6Q3 23 19 23M19 22Q19 5 34 3Q35 20 19 22M5 12L19 23L31 9"/></svg>
+<span>Everyday experiences</span>
+{% if phase %}<span class="tag">Study {{phase}} / 2</span>{% endif %}
+</div></header>
+{% if preview %}<div class="demo"><a href="/">Local preview</a> · Simulated AI and transcription · Use fictional details</div>{% endif %}
+<main>{% block body %}{% endblock %}</main>
+<footer>Questions? Contact the study team via Prolific. &nbsp; <a href="{{support}}" target="_blank" rel="noreferrer">Find support</a></footer>
+<script src="/static/js/forms.js"></script>
+</body></html>

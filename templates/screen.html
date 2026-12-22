@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block body %}
+{% macro row(key,title,options) %}
+<fieldset class="question"><legend>{{title}}</legend><div class="choices">
+{% for label in options %}<label><input type="radio" name="{{key}}" value="{{loop.index}}" required><span><b>{{loop.index}}</b>{{label}}</span></label>{% endfor %}</div></fieldset>
+{% endmacro %}
+<section class="card"><div class="eyebrow">Screening questionnaire</div><h1>About you</h1>
+<p>Select the response that best reflects your experience. There are no right or wrong answers.</p>
+{% if preview %}<button type="button" data-fill class="quiet">Fill example answers</button>{% endif %}
+<form action="/screen" method="post" data-survey><input type="hidden" name="csrf" value="{{csrf}}">
+<div class="track"><progress value="0" max="1"></progress><small id="count" aria-live="polite"></small></div>
+<section><div class="section-eyebrow">Part 1 of 3 · Everyday experiences</div>
+{% set labels=['Strongly disagree','Disagree','Agree','Strongly agree'] %}
+{# Display order includes the three checks. Scoring and export keys retain the original item numbers. #}
+{% set display = namespace(n=0) %}
+{% macro experience(key, text) %}
+{% set display.n = display.n + 1 %}
+{{row(key,display.n ~ '. ' ~ text,labels)}}
+{% endmacro %}
+{% for text,dim in items %}
+{{experience('does_' ~ loop.index,text)}}
+{% if loop.index == 9 %}{{experience('check4','For this item, please select 4.')}}{% endif %}
+{% endfor %}
+{{experience('check_reverse_1','During a walk, I rarely notice sounds around me.')}}
+{{experience('check_reverse_13','It takes me a long time to notice small changes in temperature.')}}
+</section>
+<section><div class="section-eyebrow">Part 2 of 3 · Personality</div>
+<h2>I see myself as someone who…</h2>
+{% for text,dim in bfi %}{{row('bfi_' ~ loop.index,loop.index ~ '. …' ~ text,['Strongly disagree','Disagree a little','Neutral','Agree a little','Strongly agree'])}}{% endfor %}
+</section>{% include "background.html" %}
+<button class="btn btn-primary">Submit questionnaire →</button></form></section>
+{% endblock %}

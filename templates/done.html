@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="card">
+<div class="eyebrow">Study {{phase}} complete</div>
+{% if phase == 1 %}
+<h1>Thank you for completing the questionnaire.</h1>
+<p>Your responses have been saved.</p>
+{% if reasons %}
+<p>There is no follow-up for you. {% if 'safety' in reasons %}This follow-up involves personal topics that may be distressing. <a href="{{support}}" target="_blank" rel="noreferrer">Find support where you live</a>.{% elif 'age' in reasons %}The follow-up is for adults aged 18 or over.{% else %}The follow-up is for native English speakers.{% endif %}</p>
+{% else %}
+<p>We may invite some participants to a separate, paid follow-up study. If you’re interested, please check your email and the <strong>Studies</strong> page on Prolific over the next few days.</p>
+<p>Taking part in the follow-up is optional. Your payment for this questionnaire does not depend on whether you’re invited or choose to take part.</p>
+{% endif %}
+{% else %}
+<h1>Thank you for taking part.</h1>
+<p>Your responses have been saved.</p>
+{% endif %}
+<div class="inset">Completion code &nbsp; <strong>{{code}}</strong></div>
+{% if not preview %}<a class="btn btn-primary" href="https://app.prolific.com/submissions/complete?cc={{code|urlencode}}">Return to Prolific →</a>
+{% elif phase==1 and not reasons %}<a class="btn btn-primary" href="/phase2">Preview the second visit →</a>{% else %}<a href="/">Return to preview</a>{% endif %}
+{% if report %}<details><summary>Your questionnaire results (optional)</summary>
+<p>These are averages of your own responses. They do not represent a diagnosis or an AI assessment.</p>
+{% for dim,label in [('D','Depth of processing'),('O','Overstimulation'),('E','Emotional reactivity'),('S','Sensing the subtle')] %}
+<div class="result">{{label}} <b>{{report[dim]}} / 4</b></div>{% endfor %}
+{% for dim,val in bfi.items() %}<div class="result">{{dim|capitalize}} <b>{{val|round(2)}} / 5</b></div>{% endfor %}</details>{% endif %}</section>
+{% endblock %}

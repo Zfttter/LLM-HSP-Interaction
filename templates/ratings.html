@@ -1,21 +1,3 @@
-{% extends "base.html" %}
-{% block title %}Follow-up Survey — HSP Study{% endblock %}
-
-{% block content %}
-<div class="card">
-  <div class="section-eyebrow">Follow-up {{ topic_index }} of {{ num_topics }} &middot; A few questions about {{ ai_name }}</div>
-  <h1>How did that feel?</h1>
-  <p class="lead">No right or wrong answers — just your honest impression of the conversation with <strong>{{ ai_name }}</strong>.</p>
-
-  <!-- ── Data quality notice ─────────────────────────────────────────────── -->
-  <div class="data-quality-notice">
-    <strong>&#9888; Please answer carefully.</strong>
-    Our system monitors response quality. Randomly filled or inattentive responses
-    may result in your submission being rejected and compensation withheld.
-  </div>
-
-  <form method="POST" action="/api/post-survey" id="postSurveyForm">
-
     <!-- ── Section A: Overall impression ──────────────────────────────────── -->
     <div class="post-section">
       <div class="post-section-header">Overall impression</div>
@@ -28,7 +10,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="general_empathy" value="{{ n }}" required />
+              <input type="radio" name="general_empathy" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -44,7 +26,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="satisfaction" value="{{ n }}" required />
+              <input type="radio" name="satisfaction" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -60,7 +42,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="trust" value="{{ n }}" required />
+              <input type="radio" name="trust" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -76,7 +58,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="conversation_quality" value="{{ n }}" required />
+              <input type="radio" name="conversation_quality" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -98,7 +80,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="affective_empathy_1" value="{{ n }}" required />
+              <input type="radio" name="affective_empathy_1" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -114,7 +96,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="affective_empathy_2" value="{{ n }}" required />
+              <input type="radio" name="affective_empathy_2" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -130,7 +112,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="cognitive_empathy" value="{{ n }}" required />
+              <input type="radio" name="cognitive_empathy" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -146,7 +128,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="associative_empathy" value="{{ n }}" required />
+              <input type="radio" name="associative_empathy" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -162,7 +144,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="emotional_responsiveness" value="{{ n }}" required />
+              <input type="radio" name="emotional_responsiveness" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -178,7 +160,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="empathic_accuracy" value="{{ n }}" required />
+              <input type="radio" name="empathic_accuracy" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -194,7 +176,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="implicit_understanding" value="{{ n }}" required />
+              <input type="radio" name="implicit_understanding" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -325,7 +307,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="emotional_relief" value="{{ n }}" required />
+              <input type="radio" name="emotional_relief" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -346,7 +328,7 @@
           <div class="likert-options">
             {% for n in range(1, 8) %}
             <label class="likert-option">
-              <input type="radio" name="perceived_sycophancy" value="{{ n }}" required />
+              <input type="radio" name="perceived_sycophancy" value="{{ n }}" aria-label="{{ n }} out of 7" required />
               <span class="radio-custom"></span>
             </label>
             {% endfor %}
@@ -356,193 +338,3 @@
       </div>
     </div>
 
-    <!-- ── Bonus: MBTI guess (required) ───────────────────────────────────── -->
-    <div class="form-group bonus-question">
-      <label for="mbti_guess">
-        <strong>15.</strong> If you had to describe {{ ai_name }}'s personality type using MBTI, what would it be?
-      </label>
-      <div class="mbti-guide">
-        <p class="mbti-guide-intro">MBTI describes personality across four dimensions. Each type is one letter from each pair:</p>
-        <div class="mbti-dims">
-          <div class="mbti-dim">
-            <span class="mbti-letters"><strong>E</strong> vs <strong>I</strong></span>
-            <span class="mbti-desc"><strong>Extraversion</strong> (energetic, outgoing) vs <strong>Introversion</strong> (reserved, reflective)</span>
-          </div>
-          <div class="mbti-dim">
-            <span class="mbti-letters"><strong>S</strong> vs <strong>N</strong></span>
-            <span class="mbti-desc"><strong>Sensing</strong> (practical, detail-focused) vs <strong>iNtuition</strong> (abstract, big-picture)</span>
-          </div>
-          <div class="mbti-dim">
-            <span class="mbti-letters"><strong>T</strong> vs <strong>F</strong></span>
-            <span class="mbti-desc"><strong>Thinking</strong> (logical, objective) vs <strong>Feeling</strong> (empathetic, values-driven)</span>
-          </div>
-          <div class="mbti-dim">
-            <span class="mbti-letters"><strong>J</strong> vs <strong>P</strong></span>
-            <span class="mbti-desc"><strong>Judging</strong> (structured, decisive) vs <strong>Perceiving</strong> (flexible, spontaneous)</span>
-          </div>
-        </div>
-      </div>
-      <select id="mbti_guess" name="mbti_guess" class="form-control form-control-sm" required style="max-width: 280px;">
-        <option value="" disabled selected>— Please select —</option>
-        <optgroup label="Analysts">
-          <option value="INTJ">INTJ — Architect</option>
-          <option value="INTP">INTP — Logician</option>
-          <option value="ENTJ">ENTJ — Commander</option>
-          <option value="ENTP">ENTP — Debater</option>
-        </optgroup>
-        <optgroup label="Diplomats">
-          <option value="INFJ">INFJ — Advocate</option>
-          <option value="INFP">INFP — Mediator</option>
-          <option value="ENFJ">ENFJ — Protagonist</option>
-          <option value="ENFP">ENFP — Campaigner</option>
-        </optgroup>
-        <optgroup label="Sentinels">
-          <option value="ISTJ">ISTJ — Logistician</option>
-          <option value="ISFJ">ISFJ — Defender</option>
-          <option value="ESTJ">ESTJ — Executive</option>
-          <option value="ESFJ">ESFJ — Consul</option>
-        </optgroup>
-        <optgroup label="Explorers">
-          <option value="ISTP">ISTP — Virtuoso</option>
-          <option value="ISFP">ISFP — Adventurer</option>
-          <option value="ESTP">ESTP — Entrepreneur</option>
-          <option value="ESFP">ESFP — Entertainer</option>
-        </optgroup>
-        <option value="unknown">I don't know / Can't tell</option>
-      </select>
-    </div>
-
-    <!-- ── Bonus: MBTI rationale (required) ────────────────────────────────── -->
-    <div class="form-group bonus-question">
-      <label for="mbti_rationale">
-        <strong>16.</strong> What about {{ ai_name }}'s responses led you to choose this personality type?
-      </label>
-      <p class="post-section-instruction">
-        You might think about things like: how {{ ai_name }} expressed (or didn't express) emotions, whether
-        its tone felt warm or more matter-of-fact, how it handled pauses or silences, whether it asked questions
-        or mostly gave answers/advice, and how quickly or slowly it seemed to respond to what you were feeling.
-        Feel free to mention anything else that stood out too.
-      </p>
-      <textarea id="mbti_rationale" name="mbti_rationale" class="form-control" rows="4" required></textarea>
-    </div>
-
-    {% if topic_index == num_topics %}
-    <!-- ── Data Sharing Consent — only on the FINAL post-survey ─────────── -->
-    <div class="post-section">
-      <div class="post-section-header">Data Sharing Consent</div>
-      <p class="post-section-instruction">
-        The conversation data collected in this study (including your chat transcript and survey responses) contains no personally identifiable information. Would you be willing to allow this anonymized data to be made publicly available for academic research purposes only?
-      </p>
-      <div class="radio-group vertical">
-        <label class="radio-inline"><input type="radio" name="data_sharing_consent" value="yes" required /> Yes, I consent to my anonymized data being shared publicly for academic research.</label>
-        <label class="radio-inline"><input type="radio" name="data_sharing_consent" value="no" /> No, I prefer my data to remain private (it will still be used in this study).</label>
-      </div>
-      <p class="post-section-instruction" style="margin-top:0.75rem; font-style:italic;">
-        Your choice will not affect your eligibility for compensation or how your data is used within this study.
-      </p>
-    </div>
-    {% endif %}
-
-    <div class="form-actions">
-      <button type="button" class="btn btn-primary btn-large" id="postSubmitBtn">
-        {% if topic_index == num_topics %}
-          Submit and get completion code &rarr;
-        {% else %}
-          Continue to next conversation &rarr;
-        {% endif %}
-      </button>
-      <p class="submit-note" id="submitNote">Please answer all questions before continuing.</p>
-    </div>
-
-  </form>
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-const form       = document.getElementById("postSurveyForm");
-const submitBtn  = document.getElementById("postSubmitBtn");
-const submitNote = document.getElementById("submitNote");
-
-const requiredRadios = [
-  "general_empathy", "satisfaction", "trust", "conversation_quality",
-  "affective_empathy_1", "affective_empathy_2", "cognitive_empathy",
-  "associative_empathy", "emotional_responsiveness", "empathic_accuracy",
-  "implicit_understanding", "closeness_ios", "emotional_relief",
-  "perceived_sycophancy",
-  {% if topic_index == num_topics %}"data_sharing_consent"{% endif %}
-].filter(Boolean);
-
-// ── Check completion ──────────────────────────────────────────────────────
-// Same approach as the pre-survey: walk required fields directly and find
-// the first one that's still unanswered, so the button can jump straight to it.
-
-function getStatus() {
-  let remaining = 0;
-  let firstMissing = null;
-
-  requiredRadios.forEach(function (name) {
-    const els = form.querySelectorAll("input[name='" + name + "']");
-    let checked = false;
-    els.forEach(function (el) { if (el.checked) checked = true; });
-    if (!checked) {
-      remaining++;
-      if (!firstMissing) firstMissing = els[0];
-    }
-  });
-
-  const mbtiEl = document.getElementById("mbti_guess");
-  if (!mbtiEl.value) {
-    remaining++;
-    if (!firstMissing) firstMissing = mbtiEl;
-  }
-
-  const rationaleEl = document.getElementById("mbti_rationale");
-  if (!rationaleEl.value.trim()) {
-    remaining++;
-    if (!firstMissing) firstMissing = rationaleEl;
-  }
-
-  return { remaining: remaining, firstMissing: firstMissing };
-}
-
-// ── Update button + note ──────────────────────────────────────────────────
-
-function updateUI() {
-  const { remaining } = getStatus();
-  if (remaining === 0) {
-    submitBtn.classList.remove("btn-incomplete");
-    submitNote.textContent = "";
-  } else {
-    submitBtn.classList.add("btn-incomplete");
-    submitNote.textContent =
-      remaining === 1
-        ? "1 question still needs an answer — click Continue to find it."
-        : remaining + " questions still need an answer — click Continue to find the first one.";
-  }
-}
-
-// ── Button click ──────────────────────────────────────────────────────────
-
-submitBtn.addEventListener("click", function () {
-  const { remaining, firstMissing } = getStatus();
-  if (remaining === 0) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Submitting...";
-    form.submit();
-    return;
-  }
-
-  const target = firstMissing.closest(".likert-row, .form-group, .radio-group") || firstMissing;
-  target.scrollIntoView({ behavior: "smooth", block: "center" });
-  target.classList.add("unanswered-flash");
-  setTimeout(function () { target.classList.remove("unanswered-flash"); }, 1500);
-});
-
-// ── Live updates ──────────────────────────────────────────────────────────
-
-form.addEventListener("change", updateUI);
-document.getElementById("mbti_rationale").addEventListener("input", updateUI);
-updateUI();
-</script>
-{% endblock %}

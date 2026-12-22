@@ -1,188 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Conversation — HSP Study{% endblock %}
-
-{% block head %}
-<style>
-  body { background: #FAFAF8; }
-</style>
-{% endblock %}
-
-{% block content %}
-
-<!-- Hero banner -->
-<div class="sage-hero">
-  <span class="sage-hero-leaf">🌿</span>
-  <p class="sage-tagline">A quiet space, just for you</p>
-</div>
-
-<div class="chat-layout" id="chatLayout">
-
-  <!-- ── Sidebar ──────────────────────────────────────────────────────── -->
-  <aside class="chat-sidebar sage-sidebar" id="chatSidebar">
-
-    <!-- Identity + progress, combined into one low-key header row -->
-    <div class="sage-identity-card">
-      <span class="sage-avatar">🌿</span>
-      <div class="sage-id-text">
-        <div class="sage-name">{{ ai_name }}</div>
-        <div class="sage-subtitle">Here to listen</div>
-      </div>
-      <div class="sage-progress-mini">
-        <span class="sage-progress-mini-label"><span id="currentRound">0</span>/{{ per_topic_turns }}</span>
-        <div class="sage-dots-row">
-          {% for _ in range(per_topic_turns) %}
-          <span class="sage-dot"></span>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Topic prompt — only the topic the participant is currently on -->
-    <div class="sage-topic-box sage-topic-box--static topic-prompt-box" id="topicBox">
-      <div class="sage-topic-header">
-        <span>Your topic — <strong>{{ topic_name }}</strong></span>
-        <button type="button" class="sage-collapse-btn" id="topicCollapseBtn" onclick="toggleTopicBox()">Hide</button>
-      </div>
-      <div class="sage-topic-body" id="topicBody">
-        <p class="sage-topic-prompt">{{ topic_prompt }}</p>
-      </div>
-    </div>
-
-    <!-- Private scratchpad — the main writing surface, given the most visual weight -->
-    <div class="sage-scratchpad-box">
-      <div class="sage-scratchpad-label">
-        ✏️ Scratchpad — not shown to {{ ai_name }}, saved for research (optional)
-      </div>
-      <textarea
-        id="scratchpad"
-        class="sage-scratchpad-textarea"
-        placeholder="Use the questions above to draft your thoughts here…"
-        spellcheck="false"
-        rows="4"
-      ></textarea>
-    </div>
-
-    <div class="ai-warning-banner ai-warning-sidebar">
-      &#9888; Do not use external AI tools (e.g., ChatGPT) to write your responses. This can be detected and will disqualify your submission.
-    </div>
-
-  </aside>
-
-  <!-- ── Main chat ────────────────────────────────────────────────────── -->
-  <div class="chat-main sage-chat-main">
-
-    <!-- Countdown gate — covers chat until participant is ready -->
-    <div id="countdownGate" class="countdown-gate">
-      <div class="countdown-content">
-        <p class="countdown-instruction">🎧 Before we begin…</p>
-        <p class="countdown-sub" style="text-align:left;">
-          • Put on <strong>headphones</strong><br>
-          • Find a <strong>quiet space</strong><br>
-          • Read the topic on the left and use the <strong>private notepad</strong> (bottom-left) to jot down thoughts
-          <span id="countdownNum" class="countdown-num">20</span>
-        </p>
-        <button id="readyBtn" class="sage-ready-btn" style="display:none;" onclick="onReady()">
-          I'm Ready
-        </button>
-      </div>
-    </div>
-
-    <!-- Topic indicator row — shares one bar with the sidebar toggle -->
-    <div class="chat-topic-indicator">
-      <button type="button" class="sage-sidebar-toggle" id="sidebarToggleBtn" onclick="toggleSidebar()">
-        &#9664; Hide info
-      </button>
-      <span class="chat-topic-indicator-text">
-        <span>Topic {{ topic_index }} / {{ num_topics }}</span>
-        <span class="chat-topic-divider">·</span>
-        <span>{{ topic_name }}</span>
-      </span>
-    </div>
-
-    <!-- Status bar — centered, top of chat area -->
-    <div class="chat-status-bar">
-      <span id="statusDot" class="sage-status-dot idle"></span>
-      <span id="statusText" class="sage-status-text">Loading…</span>
-    </div>
-
-    <div class="chat-messages" id="chatMessages"></div>
-
-    <!-- Voice input area -->
-    <div class="chat-input-area sage-input-area" id="voiceInputArea" style="display:none;">
-
-      <!-- Record toggle state (default) -->
-      <div id="pttState">
-        <div class="sage-ptt-row">
-          <button id="pttBtn" class="sage-ptt-btn" onclick="toggleRecording()">
-            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect x="16" y="6" width="16" height="26" rx="8" fill="currentColor"/>
-              <path d="M10 26c0 7.732 6.268 14 14 14s14-6.268 14-14"
-                    stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-              <line x1="24" y1="40" x2="24" y2="46"
-                    stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
-            <span id="pttLabel" class="sage-ptt-label">Click to speak</span>
-          </button>
-        </div>
-        <p class="sage-ptt-tip">
-          <span class="sage-ptt-tip-icon">💡</span>
-          <span class="sage-ptt-tip-text" id="pttTipText">
-            Tip: Take a look at the questions in "Your topic" above to help organize your thoughts in the scratchpad.<br>
-            Try to speak to as many of them as feels natural — the more detail you share, the better.
-          </span>
-        </p>
-      </div>
-
-      <!-- Transcript preview state (hidden until recording done) -->
-      <div id="previewState" style="display:none;">
-        <div class="sage-preview-label">Review your message before sending:</div>
-        <div class="sage-input-row">
-          <textarea id="transcriptText" class="sage-transcript-text" rows="3"></textarea>
-          <button id="submitBtn" class="sage-send-btn" onclick="submitTurn()">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-                 stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
-          </button>
-        </div>
-        <div style="margin-top:0.55rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem;">
-          <span style="font-size:0.75rem; color:#8a9a7a; font-style:italic; flex:1;">
-            Not happy with most of the transcript? Re-recording may be easier than editing.
-          </span>
-          <button class="sage-rerecord-btn" onclick="reRecord()">↺ Re-record</button>
-        </div>
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-<!-- Topic-done modal — appears after the final turn of THIS topic's chat -->
-<div id="redirectModal" class="modal" style="display:none;">
-  <div class="modal-content sage-modal-content">
-    <div class="sage-modal-leaf">🌿</div>
-    <h2 class="sage-modal-title">Thank you for sharing</h2>
-    <p class="sage-modal-body" id="redirectModalBody">
-      You've finished this conversation. Before continuing, please answer a few brief questions about how it felt.
-    </p>
-    <button class="sage-ready-btn" onclick="window.location.href='/post-survey'" style="margin-top:1.25rem;">
-      Continue to questionnaire &rarr;
-    </button>
-  </div>
-</div>
-
-{% endblock %}
-
-{% block scripts %}
-<script>
-  const PER_TOPIC_TURNS   = {{ per_topic_turns }};
-  const NUM_TOPICS        = {{ num_topics }};
-  const TOPIC_INDEX       = {{ topic_index }};
-  const AI_NAME           = {{ ai_name | tojson }};
-  const HAS_EXISTING_CHAT = {{ has_existing_chat | tojson }};
-</script>
-<script src="/static/js/chat.js?v={{ asset_v() }}"></script>
+{% block body %}
+<section class="card chat" id="chat" data-id="{{s.id}}" data-limit="{{limit}}" data-count="{{s.turns|length}}" data-retain="{{retain|int}}" data-demo="{{preview|int}}">
+<div class="line"><span class="eyebrow">Conversation {{topic_index}} of {{num_topics}}</span><div class="dots">{% for x in range(num_topics) %}<i class="{{'filled' if x<topic_index}}"></i>{% endfor %}</div></div>
+<h1>{{title}}</h1><p>{{body}}</p><p class="hint">{{invite}}</p>
+<div id="log" role="log" aria-label="Conversation">
+{% for t in s.turns %}<p class="user"><b>You</b>{{t.user}}</p><p class="assistant"><b>AI</b>{{t.assistant}}</p>{% endfor %}</div>
+<div class="line"><small id="status" role="status"></small><button id="stop" class="quiet" hidden>{{ui.stop_audio_label}}</button></div>
+<div id="composer">
+<label for="message" class="line"><span id="turnLabel"></span><small>Review before sending</small></label>
+<textarea class="form-control" id="message" maxlength="12000" rows="3" placeholder="Record a message or type here…"></textarea>
+<small id="hint" hidden>{{ui.between_turns_hint}}</small>
+<div class="line actions"><button id="record" class="btn btn-secondary">Record voice</button><button class="btn btn-primary" id="send">Send →</button></div>
+<form action="/end" method="post" id="end"><input type="hidden" name="session_id" value="{{s.id}}"><input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="turn"><input type="hidden" name="reason">
+<button id="endBtn" data-skip="{{ui.skip_topic_label}}" data-end="{{ui.end_topic_label}}" class="quiet"></button></form></div>
+<a href="/phase2" id="rate" class="btn btn-primary" hidden>Rate this conversation →</a>
+</section>
+<script src="/static/js/chat.js"></script>
 {% endblock %}

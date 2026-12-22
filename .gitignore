@@ -11,3 +11,8 @@ dist/
 build/
 .pytest_cache/
 .tts_cache/
+
+local/
+exports/
+*.sqlite*
+*.log

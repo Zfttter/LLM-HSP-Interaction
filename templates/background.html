@@ -1,0 +1,179 @@
+    <!-- ── Section 3: Demographics ────────────────────────────────────── -->
+    <section class="survey-section">
+      <div class="section-eyebrow">Part 3 of 3 &middot; Background</div>
+      <p class="section-italic">A few brief questions about you.</p>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label for="age">1. What is your age?</label>
+        <input type="number" id="age" name="age" min="1" max="120"
+               class="form-control form-control-sm" required placeholder="e.g. 24" />
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label>2. What is your gender?</label>
+        <div class="radio-group">
+          <label class="radio-inline"><input type="radio" name="gender" value="man" required /> Man</label>
+          <label class="radio-inline"><input type="radio" name="gender" value="woman" /> Woman</label>
+          <label class="radio-inline"><input type="radio" name="gender" value="non-binary" /> Non-binary</label>
+          <label class="radio-inline"><input type="radio" name="gender" value="prefer_not_to_say" /> Prefer not to say</label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label>3. Is English your native language?</label>
+        <div class="radio-group">
+          <label class="radio-inline"><input type="radio" name="native_english" value="yes" required /> Yes</label>
+          <label class="radio-inline"><input type="radio" name="native_english" value="no" /> No</label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label>4. How often do you use AI chatbots to talk about your feelings or get emotional support?</label>
+        <div class="radio-group vertical">
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="never" required /> Never</label>
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="rarely" /> Rarely</label>
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="sometimes" /> Sometimes</label>
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="often" /> Often</label>
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="very_often" /> Very often</label>
+          <label class="radio-inline"><input type="radio" name="ai_usage" value="prefer_not_to_say" /> Prefer not to say</label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label for="country">5. What is your country of residence?</label>
+        <select id="country" name="country" class="form-control form-control-sm" required>
+          <option value="" disabled selected>— Please select —</option>
+          <optgroup label="Common">
+            <option value="United Kingdom">United Kingdom</option>
+            <option value="United States">United States</option>
+            <option value="Canada">Canada</option>
+            <option value="Australia">Australia</option>
+            <option value="New Zealand">New Zealand</option>
+          </optgroup>
+          <optgroup label="Europe">
+            <option value="Austria">Austria</option>
+            <option value="Belgium">Belgium</option>
+            <option value="Bulgaria">Bulgaria</option>
+            <option value="Croatia">Croatia</option>
+            <option value="Cyprus">Cyprus</option>
+            <option value="Czech Republic">Czech Republic</option>
+            <option value="Denmark">Denmark</option>
+            <option value="Estonia">Estonia</option>
+            <option value="Finland">Finland</option>
+            <option value="France">France</option>
+            <option value="Germany">Germany</option>
+            <option value="Greece">Greece</option>
+            <option value="Hungary">Hungary</option>
+            <option value="Iceland">Iceland</option>
+            <option value="Ireland">Ireland</option>
+            <option value="Italy">Italy</option>
+            <option value="Latvia">Latvia</option>
+            <option value="Lithuania">Lithuania</option>
+            <option value="Luxembourg">Luxembourg</option>
+            <option value="Malta">Malta</option>
+            <option value="Netherlands">Netherlands</option>
+            <option value="Norway">Norway</option>
+            <option value="Poland">Poland</option>
+            <option value="Portugal">Portugal</option>
+            <option value="Romania">Romania</option>
+            <option value="Slovakia">Slovakia</option>
+            <option value="Slovenia">Slovenia</option>
+            <option value="Spain">Spain</option>
+            <option value="Sweden">Sweden</option>
+            <option value="Switzerland">Switzerland</option>
+            <option value="Ukraine">Ukraine</option>
+          </optgroup>
+          <optgroup label="Asia">
+            <option value="Bangladesh">Bangladesh</option>
+            <option value="China">China</option>
+            <option value="Hong Kong">Hong Kong</option>
+            <option value="India">India</option>
+            <option value="Indonesia">Indonesia</option>
+            <option value="Japan">Japan</option>
+            <option value="Malaysia">Malaysia</option>
+            <option value="Pakistan">Pakistan</option>
+            <option value="Philippines">Philippines</option>
+            <option value="Singapore">Singapore</option>
+            <option value="South Korea">South Korea</option>
+            <option value="Sri Lanka">Sri Lanka</option>
+            <option value="Taiwan">Taiwan</option>
+            <option value="Thailand">Thailand</option>
+            <option value="Vietnam">Vietnam</option>
+          </optgroup>
+          <optgroup label="Middle East &amp; Africa">
+            <option value="Egypt">Egypt</option>
+            <option value="Israel">Israel</option>
+            <option value="Kenya">Kenya</option>
+            <option value="Nigeria">Nigeria</option>
+            <option value="Saudi Arabia">Saudi Arabia</option>
+            <option value="South Africa">South Africa</option>
+            <option value="Turkey">Turkey</option>
+            <option value="United Arab Emirates">United Arab Emirates</option>
+          </optgroup>
+          <optgroup label="Americas">
+            <option value="Argentina">Argentina</option>
+            <option value="Brazil">Brazil</option>
+            <option value="Chile">Chile</option>
+            <option value="Colombia">Colombia</option>
+            <option value="Mexico">Mexico</option>
+            <option value="Peru">Peru</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="Other">Other</option>
+            <option value="Prefer not to say">Prefer not to say</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label for="race">6. What is your racial or ethnic background?</label>
+        <select id="race" name="race" class="form-control form-control-sm" required>
+          <option value="" disabled selected>— Please select —</option>
+          <option value="white">White / Caucasian</option>
+          <option value="black">Black or African American</option>
+          <option value="asian">Asian / Asian American</option>
+          <option value="hispanic">Hispanic or Latino</option>
+          <option value="native_american">Native American or Alaska Native</option>
+          <option value="pacific_islander">Native Hawaiian or Pacific Islander</option>
+          <option value="middle_eastern">Middle Eastern or North African</option>
+          <option value="multiracial">Multiracial / Mixed Race</option>
+          <option value="other">Other</option>
+          <option value="prefer_not_to_say">Prefer not to say</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label>7. How often do you worry about having enough money to meet your needs?</label>
+        <div class="radio-group vertical">
+          <label class="radio-inline"><input type="radio" name="financial_worry" value="never" required /> Never</label>
+          <label class="radio-inline"><input type="radio" name="financial_worry" value="rarely" /> Rarely</label>
+          <label class="radio-inline"><input type="radio" name="financial_worry" value="sometimes" /> Sometimes</label>
+          <label class="radio-inline"><input type="radio" name="financial_worry" value="often" /> Often</label>
+          <label class="radio-inline"><input type="radio" name="financial_worry" value="always" /> Always</label>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:1.75rem;">
+        <label for="education">8. What is the highest level of education you have completed?</label>
+        <select id="education" name="education" class="form-control form-control-sm" required>
+          <option value="" disabled selected>— Please select —</option>
+          <option value="no_formal">No formal education</option>
+          <option value="primary">Primary school (or equivalent)</option>
+          <option value="secondary">Secondary school / High school (or equivalent)</option>
+          <option value="vocational">Vocational / Technical training (or equivalent)</option>
+          <option value="bachelors">Bachelor's degree (or equivalent)</option>
+          <option value="masters">Master's degree (or equivalent)</option>
+          <option value="doctoral">Doctoral degree (PhD or equivalent)</option>
+          <option value="prefer_not_to_say">Prefer not to say</option>
+        </select>
+      </div>
+
+            <div class="form-group" style="margin-bottom:1.75rem;">
+        <label>9. Have you ever been diagnosed with a severe psychiatric condition (e.g., schizophrenia, bipolar disorder, borderline personality disorder, or psychosis), or are you currently experiencing a mental health crisis?</label>
+        <div class="radio-group">
+          <label class="radio-inline"><input type="radio" name="mental_health_screening" value="no" required /> No</label>
+          <label class="radio-inline"><input type="radio" name="mental_health_screening" value="yes" /> Yes</label>
+        </div>
+      </div>
+    </section>
+
