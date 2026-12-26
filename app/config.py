@@ -27,6 +27,8 @@ RETAIN_AUDIO = not PREVIEW and os.getenv("RETAIN_AUDIO", "yes") == "yes"
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_STORAGE_KEY = os.getenv("SUPABASE_STORAGE_KEY", "")
 AUDIO_BUCKET = "hsp-audio"
+REQUIRE_VOICE = RETAIN_AUDIO and os.getenv("REQUIRE_VOICE","yes")=="yes"
+ALLOW_NOTE_TEXT = os.getenv("ALLOW_NOTE_TEXT","no")=="yes"
 WAIT_HOURS = 0 if PREVIEW else int(os.getenv("WAIT_HOURS", "72"))
 STUDY = json.loads((ROOT / "app/HSP-live-en-v1.json").read_text())
 UI = STUDY["ui"]

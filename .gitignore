@@ -16,3 +16,6 @@ local/
 exports/
 *.sqlite*
 *.log
+
+supabase/.temp/
+.private/

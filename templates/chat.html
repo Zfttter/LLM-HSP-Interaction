@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block body %}
-<section class="card chat" id="chat" data-id="{{s.id}}" data-limit="{{limit}}" data-count="{{s.turns|length}}" data-retain="{{retain|int}}" data-demo="{{preview|int}}">
+<section class="card chat" id="chat" data-id="{{s.id}}" data-limit="{{limit}}" data-count="{{s.turns|length}}" data-voice-required="{{voice_required|int}}" data-save-notes="{{save_notes|int}}" data-retain="{{retain|int}}" data-demo="{{preview|int}}">
 <div class="line"><span class="eyebrow">Conversation {{topic_index}} of {{num_topics}}</span><div class="dots">{% for x in range(num_topics) %}<i class="{{'filled' if x<topic_index}}"></i>{% endfor %}</div></div>
 <h1>{{title}}</h1>
 <small>Personal experiences · Possible mild to moderate discomfort · Five turns</small><p>{{body}}</p><p class="hint">{{invite}}</p>
@@ -8,8 +8,11 @@
 {% for t in s.turns %}<p class="user"><b>You</b>{{t.user}}</p><p class="assistant"><b>AI</b>{{t.assistant}}</p>{% endfor %}</div>
 <div class="line"><small id="status" role="status"></small><button id="stop" class="quiet" hidden>{{ui.stop_audio_label}}</button></div>
 <div id="composer">
+<details><summary>Optional notes</summary>
+<label for="scratchpad">{% if save_notes %}Each time you send a message, your notes are saved for the study. The AI cannot see them.{% else %}Only the length, timing and number of edits are recorded. The text stays on your device.{% endif %} Notes clear when you change topics or reload.</label>
+<textarea class="form-control" id="scratchpad" maxlength="4000" rows="2" autocomplete="off" placeholder="Jot down a thought…"></textarea></details>
 <label for="message" class="line"><span id="turnLabel"></span><small>Review before sending</small></label>
-<textarea class="form-control" id="message" maxlength="12000" rows="3" placeholder="Record a message or type here…"></textarea>
+<textarea class="form-control" id="message" maxlength="12000" rows="3" {% if voice_required %}readonly placeholder="Record a message, then review your transcript here…"{% else %}placeholder="Record a message or type here…"{% endif %}></textarea>
 <small id="hint" hidden>{{ui.between_turns_hint}}</small>
 <div class="line actions"><button id="record" class="btn btn-secondary">Record voice</button><button class="btn btn-primary" id="send">Send →</button></div>
 <form action="/decline-topic" method="post" id="decline"><input type="hidden" name="session_id" value="{{s.id}}"><input type="hidden" name="csrf" value="{{csrf}}">
@@ -17,5 +20,6 @@
 <button type="submit" class="quiet" id="declineBtn">I prefer not to discuss this topic</button></form></div>
 <a href="/phase2" id="rate" class="btn btn-primary" hidden>Rate this conversation →</a>
 </section>
-<script src="/static/js/chat.js?v=fixed5"></script>
+<script src="/static/js/behavior.js?v=1"></script>
+<script src="/static/js/chat.js?v=behavior1"></script>
 {% endblock %}

@@ -176,16 +176,81 @@ class StudyTests(unittest.TestCase):
             self.assertFalse(study.ready(dict(results,invited=True)))
             self.assertTrue(study.ready(dict(results,invited=True,screen_time=store.now()-73*3600)))
 
+    def test_voice_measurements_and_audit(self):
+        from app import audio_storage, audit, behavior
+        with patch.object(cfg,"RETAIN_AUDIO",True), patch.object(cfg,"REQUIRE_VOICE",True):
+            sid=value(self.begin(),"session_id")
+            form=dict(session_id=sid,turn=1,message="what I said",csrf=self.token)
+            self.assertEqual(self.c.post("/api/turn",data=form).status_code,422)
+            form.update(voice="1",edited="1",capture_version=behavior.VERSION,
+                first_action_at=1010,turn_shown_at=1000,previous_audio="first",
+                first_record_click_at=1020,first_record_started_at=1040,record_started_at=5000,
+                record_ended_at=6800,preview_shown_at=7100,client_submitted_at=9100,
+                first_edit_at=7300,last_edit_at=8100,edit_count=4,edit_char_distance=3,
+                transcript_chars=13,total_attempts=2,draft_char_count=5,draft_revision_count=1,
+                draft_final_text="NEVER SAVE",untrusted="NEVER SAVE",recording_format="NEVER SAVE")
+            with patch.object(audio_storage,"upload",side_effect=ValueError):
+                res=self.c.post("/api/turn",data=form,files={"audio":("a","test","audio/webm")})
+                self.assertEqual(res.status_code,503)
+                self.assertFalse(store.get(self.pid)["sessions"][0]["turns"])
+            with patch.object(audio_storage,"upload") as upload:
+                res=self.c.post("/api/turn",data=form,files={"audio":("a","test","audio/webm")})
+                self.assertEqual(res.status_code,200)
+                upload.assert_called_once()
+            p=store.get(self.pid)
+            mt=p["sessions"][0]["turns"][0]["timing"]
+            self.assertNotIn("NEVER SAVE",json.dumps(p))
+            self.assertEqual([mt[k] for k in ("rerecord_count","record_ms","stt_wait_ms","first_edit_ms",
+                "edit_ms","edit_span_ms","edit_char_distance","hesitation_ms")],[1,1800,300,200,2000,800,3,None])
+            with patch.object(audio_storage,"download",return_value=b"test"):
+                self.assertEqual(audit.audit([p],True)["issues"],{})
+            with patch.object(audio_storage,"download",return_value=b"oops"):
+                self.assertEqual(audit.audit([p],True)["issues"],{"file_mismatch":1})
+            out=Path(tmp.name)/"voice-proof"
+            manage.export([p],out)
+            with (out/"turns.csv").open(encoding="utf-8-sig") as f:
+                row=next(csv.DictReader(f))
+                self.assertEqual(row["rerecord_count"],"1")
+                self.assertNotIn("draft_final_text",row)
+
+    def test_notes_separate_opt_in(self):
+        self.post("/consent/1",consent="yes")
+        self.post("/screen",**answers())
+        with patch.object(cfg,"ALLOW_NOTE_TEXT",True):
+            self.c.get("/phase2")
+            self.post("/consent/2",consent="yes",notes="yes")
+            sid=value(self.post("/start"),"session_id")
+            with patch.object(providers,"generate",wraps=providers.generate) as spy:
+                self.post("/api/turn",session_id=sid,turn=1,message="sent",draft_final_text="private note")
+                self.assertNotIn("private note",str(spy.call_args))
+            p=store.get(self.pid)
+            self.assertEqual(p["sessions"][0]["turns"][0]["timing"]["draft_final_text"],"private note")
+            self.assertNotIn("private note",str(study.history(p["sessions"][0])))
+
+    def test_timing_exposures(self):
+        from app import behavior
+        data=dict(capture_version=behavior.VERSION,ai_audio_ended_at=200,ai_audio_stopped_at=300,
+                  first_record_click_at=500,first_record_started_at=550,record_started_at=750,
+                  record_ended_at=600,total_attempts=-8,previous_audio="ended")
+        m=behavior.capture(data,True)
+        self.assertEqual((m["hesitation_ms"],m["after_audio_click_ms"],m["record_ms"],m["rerecord_count"]),
+                         (350,300,None,None))
+        data.update(previous_audio="stopped")
+        m=behavior.capture(data,True)
+        self.assertEqual((m["hesitation_ms"],m["after_audio_click_ms"]),(None,200))
+
     def test_balance(self):
         cohort=[dict(sid=str(i),screen_time=42,does={"total":20+i%61},exclusions=[]) for i in range(550)]
         summary=study.freeze(cohort,7)
-        self.assertEqual([summary[k]["selected"] for k in ("low","middle","high")],[80,40,80])
+        self.assertEqual([summary[k]["selected"] for k in ("low","middle","high")],[52,56,52])
         chosen=[p for p in cohort if p["invited"]]
         cells=Counter((p["assignment"]["model"],p["assignment"]["order"]) for p in chosen)
         self.assertEqual(len(cells),16)
-        self.assertEqual(set(cells.values()),{12,13})
+        self.assertEqual(set(cells.values()),{10})
         for m in cfg.MODELS:
-            self.assertEqual(sum(p["assignment"]["model"]==m for p in chosen),50)
+            self.assertEqual(sum(p["assignment"]["model"]==m for p in chosen),40)
+            self.assertEqual(Counter(p["tier"] for p in chosen if p["assignment"]["model"]==m),
+                             {"low":13,"middle":14,"high":13})
         self.assertRaises(HTTPException,study.freeze,cohort,9)
         old,new=manage.replace(cohort,chosen[0]["sid"])
         self.assertEqual(new["tier"],old["tier"])
@@ -197,6 +262,32 @@ class StudyTests(unittest.TestCase):
         for col in zip(*cfg.ORDERS):
             self.assertEqual(set(col),set(cfg.CARDS))
 
+
+    def test_reviewed_roster(self):
+        from app.roster import prepare
+        pool=[]
+        rows=[]
+        verified={}
+        for tier,size in zip(("low","middle","high"),study.TARGETS):
+            for i in range(size):
+                sid=str(len(pool))
+                check=i<2
+                source="followup" if check else "survey"
+                verified[sid]=source
+                pool.append(dict(sid=sid,screen_time=1,exclusions=["language"] if check else [],
+                    does={"total":40},background=dict(age=25,mental_health_screening="no")))
+                rows.append(dict(sid=sid,tier=tier,source=source,status="initial",score="40",rank=str(i+1),
+                    model=list(cfg.MODELS)[int(sid)%4],order=str(1+int(sid)//4%4)))
+        self.assertRaises(HTTPException,prepare,pool,rows,{})
+        self.assertRaises(HTTPException,prepare,pool,rows+rows[:1],verified)
+        pool[0]["exclusions"].append("safety")
+        self.assertRaises(HTTPException,prepare,pool,rows,verified)
+        pool[0]["exclusions"].pop()
+        self.assertEqual(prepare(pool,rows,verified)["selected_reviewed"],6)
+        self.assertEqual(pool[0]["exclusions"],["language"])
+        self.assertEqual(pool[0]["assignment"]["order"],0)
+        self.assertTrue(study.ready(pool[0]))
+        self.assertRaises(HTTPException,prepare,pool,rows,verified)
 
     def test_invitation_export(self):
         base=study.screen(answers())

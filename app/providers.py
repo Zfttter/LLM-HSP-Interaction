@@ -4,6 +4,9 @@ import os
 from time import perf_counter
 from app import config as cfg
 
+STT_MODEL = "whisper-1"
+TTS_MODEL = "tts-1"
+TTS_VOICE = "nova"
 KEYS = {"GPT":"OPENAI_API_KEY","Claude":"ANTHROPIC_API_KEY",
         "Gemini":"GOOGLE_API_KEY","DeepSeek":"DEEPSEEK_API_KEY"}
 BASE = {"GPT":"https://api.openai.com/v1",
@@ -73,13 +76,13 @@ def transcribe(audio,mime):
     r=httpx.post(BASE["GPT"]+"/audio/transcriptions",timeout=45,
         headers={"Authorization":"Bearer "+key("GPT")},
         files={"file":("recording."+ext,audio,mime)},
-        data={"model":"whisper-1","language":"en","temperature":"0"})
+        data={"model":STT_MODEL,"language":"en","temperature":"0"})
     return r.raise_for_status().json()["text"]
 
 def speak(text):
     r=httpx.post(BASE["GPT"]+"/audio/speech",timeout=35,
         headers={"Authorization":"Bearer "+key("GPT")},
-        json={"input":text,"voice":"nova","model":"tts-1","response_format":"mp3"})
+        json={"input":text,"voice":TTS_VOICE,"model":TTS_MODEL,"response_format":"mp3"})
     return r.raise_for_status().content
 
 

@@ -1,5 +1,10 @@
 const form = document.querySelector('form[data-survey]');
 if (form) {
+  const rating = document.getElementById('rating_ms');
+  if (rating) {
+    const shown = performance.now();
+    form.addEventListener('submit',()=>{rating.value=Math.round(performance.now()-shown);});
+  }
   const inputs = [...form.querySelectorAll('[required]')];
   const names = new Set(inputs.map(input => input.name));
   const track = document.querySelector('progress');

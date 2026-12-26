@@ -54,8 +54,10 @@ def export(pool,path):
                 pilot.append(invites[-1])
         screening.append(dict(base,completed=p.get("completed_at"),screen_time=p["screen_time"],
             consent1=p["consent1"]["version"],consent2=p.get("consent2",{}).get("version"),
-            consent1_at=p["consent1"].get("at"),consent2_at=p.get("consent2",{}).get("at"),
-            exclusions=p["exclusions"],rank=p.get("rank"),invited=p.get("invited",False),
+            capture=p.get("consent2",{}).get("capture"),audio_consent=p.get("consent2",{}).get("audio"),
+            notes_opt_in=p.get("consent2",{}).get("notes"),notes_offered=p.get("consent2",{}).get("notes_offered"),
+            voice_required=p.get("consent2",{}).get("voice_required"),consent1_at=p["consent1"].get("at"),consent2_at=p.get("consent2",{}).get("at"),
+            exclusions=p["exclusions"],language_reviewed=p.get("language_reviewed",False),rank=p.get("rank"),invited=p.get("invited",False),
             total=p["does"]["total"],cohort=p.get("cohort"),sharing=p.get("sharing"),feedback=p.get("feedback"),
             **p["does"]["means"],**p["bfi"],**p["checks"],**p["background"],
             **{"does_"+i:v for i,v in p["does"]["items"].items()},
@@ -63,7 +65,7 @@ def export(pool,path):
         for s in p.get("sessions",[]):
             common=dict(base,session_id=s["id"],topic=s["topic"],position=s["position"])
             topics.append(dict(common,status=s["status"],started=s["started_at"],ended=s.get("ended_at"),
-                              rated=s.get("rated_at"),n_turns=len(s["turns"]),
+                              rated=s.get("rated_at"),rating_ms=s.get("rating_ms"),n_turns=len(s["turns"]),
                               n_ordinary=sum(not t["closing"] for t in s["turns"]),**s.get("ratings",{})))
             for t in s["turns"]:
                 turns.append(dict(common,**{k:v for k,v in t.items() if k not in ("model","timing")},
@@ -90,19 +92,35 @@ def replace(pool,sid):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["status","freeze","replace","export"])
+    parser.add_argument("action",choices=["status","freeze","replace","export","audit"])
     parser.add_argument("--seed",type=int)
+    parser.add_argument("--roster",type=Path,help="Private research ID CSV, verified against the database review.")
     parser.add_argument("--sid")
     parser.add_argument("--commit",action="store_true")
+    parser.add_argument("--verify-files",action="store_true",help="Download audio privately for byte and digest checks, consuming bandwidth.")
     args=parser.parse_args()
+    if args.roster and (args.action!="freeze" or args.seed is not None or cfg.PREVIEW):
+        parser.error("Use --roster only with live freeze, without --seed.")
+    if args.verify_files and (args.action!="audit" or cfg.PREVIEW):
+        parser.error("File checks require live audit.")
+    if args.action=="audit":
+        from app.audit import audit
+        with store.connection() as db:
+            pool=store.rows(db)
+        report=audit(pool,args.verify_files)
+        print(json.dumps(report,indent=2))
+        if report["issues"]:
+            raise SystemExit(1)
+        return
     os.umask(0o077)
-    store.init()
+    if not args.roster:
+        store.init()
     print("Mode",cfg.MODE)
     with store.connection(write=args.commit) as db:
         pool=store.rows(db,lock=args.commit)
         if args.action=="status":
             print("Screened",sum(bool(p.get("screen_time")) for p in pool))
-            print("Eligible",sum(bool(p.get("screen_time") and not p["exclusions"]) for p in pool))
+            print("Eligible",sum(bool(p.get("screen_time") and study.eligible(p)) for p in pool))
             print("Assigned",Counter((p.get("tier"),p["assignment"]["model"],p["assignment"]["order"]+1)
                   for p in pool if p.get("invited")))
             print("Follow-up",Counter(p.get("stage","waiting") for p in pool if p.get("invited")))
@@ -111,12 +129,19 @@ def main():
             export(pool,folder)
             print("Private export",folder)
         else:
-            if args.action=="freeze":
+            if args.roster:
+                from app.roster import prepare
+                with args.roster.open(encoding="utf-8-sig",newline="") as handle:
+                    rows=list(csv.DictReader(handle))
+                verified={r["sid"]:r["source"] for r in db.execute(
+                    "SELECT sid,source FROM hsp_v2.language_411 WHERE phase2_preeligible AND NOT age_review")}
+                print(prepare(pool,rows,verified))
+            elif args.action=="freeze":
                 if args.seed is None:
                     parser.error("Specify --seed before comparing or freezing.")
                 summary=study.freeze(pool,args.seed)
                 print(json.dumps(summary,indent=2))
-                if args.commit and sum(row["selected"] for row in summary.values())!=200:
+                if args.commit and sum(row["selected"] for row in summary.values())!=sum(study.TARGETS):
                     parser.error("Cohort too small for the agreed quotas. No changes saved.")
             else:
                 pool=replace(pool,args.sid)

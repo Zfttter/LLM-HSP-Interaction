@@ -1,11 +1,11 @@
 """Aggregate dashboard generated privately from an export, no third-party scripts."""
 from collections import Counter
 from statistics import median
-from app import config as cfg
+from app import config as cfg, study
 
 def summary_page(pool):
     screens=[p for p in pool if p.get("screen_time")]
-    eligible=[p for p in screens if not p["exclusions"]]
+    eligible=[p for p in screens if study.eligible(p)]
     invites=[p for p in eligible if p.get("invited")]
     done=[p for p in invites if p.get("stage")=="done"]
     sessions=[s for p in invites for s in p.get("sessions",[])]

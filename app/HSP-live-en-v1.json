@@ -1,5 +1,5 @@
 {
-  "version": "HSP-live-en-v1.2-fixed5-20261223",
+  "version": "HSP-live-en-v1.3-fixed5-20261226",
   "providers": {
     "GPT": {
       "id": "gpt-6-luna",

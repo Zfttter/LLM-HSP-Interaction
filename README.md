@@ -16,7 +16,7 @@
 - 一个 FastAPI 工程提供两个独立研究入口。共用同一研究编号，独立同意、提交状态、完成码。通过 Prolific ID 匹配。第一轮不提前展示话题、分组、分数或预测结果。完成第二轮后可查看自评分，不显示模型推断。
 - 第一轮沿用已有 BFI-44、九个人口背景与筛选问题。采用 [Gubler 等，表 2 的英文 DOES](https://doi.org/10.1080/00223891.2024.2405536)，四档，20 题。每个维度 5 题取平均，招募总分为 20–80。另有选择 4 和两条反向核查，记录偏差，不计入量表，不据此自动排除。两条反向核查是本研究附加题。按研究方案，年龄低于 18 岁、非英语母语或心理健康筛选为是时不进入回邀池。背景第 4 题使用简短的 AI 情绪支持使用频率问法。所有选项仅作描述，可选 Prefer not to say，导出为 prefer_not_to_say。分析时按未提供处理，不等同于从未使用。使用频率不影响回邀、分组或计分。
 - 第一部分屏幕题号连续为 1–23，显示第 10 题为指令核查，22、23 为反向核查。第 1–9 题对应 does_1 至 does_9，第 11–21 题对应 does_10 至 does_20。数据处理请按字段名，附加核查不计分。
-- 第二轮全程分配同一在线模型。每题只呈现当前卡片，第一条由被试发送，1–4 轮不固定追问或句数，第 5 轮追加收尾。语音和文字共用一条发送路径。仅将本题已发送的文本交给在线模型。题面作为背景。正式模式默认保存随发送提交的原始录音，未发送的录音、原始转写和草稿正文不保存。记录最终文本、是否编辑、录音及编辑耗时、输入方式、朗读中止、失败重试、实际提示词和模型标识。
+- 第二轮全程分配同一在线模型。每题只呈现当前卡片，第一条由被试发送，1–4 轮不固定追问或句数，第 5 轮追加收尾。语音和文字共用一条发送路径。仅将本题已发送的文本交给在线模型。题面作为背景。正式模式开启录音保存时，默认每条必须附录音。仅保存提交的录音，原始转写不单存，草稿正文默认不保存。测量细节和核验步骤见 [DATA_CAPTURE.md](DATA_CAPTURE.md)。记录最终文本、是否编辑、录音及编辑耗时、输入方式、朗读中止、失败重试、实际提示词和模型标识。
 - 每次实际互动后保留原有 14 项评价（包括图形亲近度）。两轮均删除 MBTI。最终反馈和研究外共享选择单独放在最后。已保存的发言在同一浏览器可恢复，未发送的草稿不会恢复。开始对话后仅凭 ID 在另一浏览器不能取回对话。
 - 提示词唯一来源为 `app/HSP-live-en-v1.json`。完整设计依据见 `PROTOCOL.md`。A 为繁忙环境，B 为社交评价，C 为事后反复回想，D 为事前担心。顺序 ABDC、BCAD、CDBA、DACB。导出中 order 索引是 0–3，position 是 1–4。
 - 新版用私有命令行和导出概览代替旧版线上管理页面。数据库采用新表，不复用旧的 HSPS、MBTI 或三话题统计，也不迁移历史记录。
@@ -48,7 +48,7 @@ python preview.py
 
 四家统一使用 1200 的输出 token 上限，省略 temperature、top_p、top_k。记录中 temperature 为空表示未传参。正式记录保留请求的模型 ID、返回型号（若接口提供）、生成参数、用量和模型请求耗时。别名不保证底层权重不变。评分目录按协议版本隔离。实验材料由聊天模型以文本方式处理，语音接口单独配置。
 
-`python check_models.py` 只检查本机配置，不发请求。部署环境中 `python check_models.py --run` 会产生费用，每家使用虚构经历发出 5 次对话请求和 1 次评分请求，不读写被试数据库。检查响应、评分格式及日志，不代替音频和并发测试。启动正式回邀前须单独核对 160 人名单，以下旧版 freeze 示例仍是 200 人方案，不能用于这批回邀。
+`python check_models.py` 只检查本机配置，不发请求。部署环境中 `python check_models.py --run` 会产生费用，每家使用虚构经历发出 5 次对话请求和 1 次评分请求，不读写被试数据库。检查响应、评分格式及日志，不代替音频和并发测试。启动正式回邀前须单独核对 160 人名单，这批请使用已核验的分层 CSV，避免重新抽样。
 
 ## 正式招募前
 
@@ -58,21 +58,22 @@ python preview.py
 4. 两个 Prolific 项目使用同一部署域名。将下面路径接在 HTTPS 域名后，确保 Prolific 传入参与者编号。发布前用获准的测试账户核对两轮完成路径、回邀、语音服务、模型和撤回流程。第一轮的完成与第二轮回邀分开。
    - 第一轮 `/phase1?PROLIFIC_PID={{%PROLIFIC_PID%}}&SESSION_ID={{%SESSION_ID%}}`
    - 第二轮 `/phase2?PROLIFIC_PID={{%PROLIFIC_PID%}}&SESSION_ID={{%SESSION_ID%}}`
-5. 部署启动命令为 `uvicorn main:app --host 0.0.0.0 --port $PORT --no-access-log`。健康检查 /health 只显示模式与服务状态，不发模型请求。两轮同一环境分别配置通知和完成码。尚未配置的生产环境不会冒用原项目账号。
+5. 部署启动命令为 `uvicorn main:app --host 0.0.0.0 --port $PORT --no-access-log`。健康检查 /health 显示模式、协议、记录版本与服务状态，不发模型请求。两轮同一环境分别配置通知和完成码。尚未配置的生产环境不会冒用原项目账号。
 
 ## 回邀与数据核查
 
-在有权连接相应环境的机器上运行。先核对输出的 preview 或 live。下列 42 是示例随机种子，正式收数前记录所用种子。先结束筛选并确认记录齐全，再冻结。首次冻结后不能重新划分，不会自动向任何人发消息。
+在有权连接相应环境的机器上运行。先核对输出的 preview 或 live。已有抽样表用 --roster 干跑，其输入是私有 CSV，禁止放入代码库。仅在正式确定名额后才追加 --commit。先结束筛选并确认记录齐全，再冻结。首次冻结后不能重新划分，不会自动向任何人发消息。
 
 ```sh
 python manage.py status
-python manage.py freeze --seed 42
-python manage.py freeze --seed 42 --commit
+python manage.py freeze --roster /private/path/to/roster.csv
+python manage.py audit
 python manage.py export
 ```
 
-- 以合格样本的总分排序，两端各取最接近 27% 的整数人，中间其余全部保留为候选。并列先按种子打散，再在各层随机抽取 80 / 40 / 80。每个模型共 50 人，各层尽量平衡四种顺序。任一层人数不足时只允许查看计划。正式默认每个人提交后满 72 小时才可进入第二轮。已入选不代表已发放邀请。
-- 导出写入 `exports/环境-时间/`，每次新建。打开 **overview.html** 可查看筛选分布、模型分配及不同位置的耗时和回答长度。PRIVATE_invitations.csv 含独立联系名单，PRIVATE_first16.csv 从 16 种组合各取一名，是 200 个名额的子集。两份名单都要筛选 interval_met 为 True、started 为 False 的记录。只将选中的 prolific_id 一列填入第二轮的 [Prolific Custom allowlist](https://researcher-help.prolific.com/en/articles/445163-how-can-i-invite-specific-participants-to-my-study)，不要上传其他列或筛选结果。确认名额和名单后再发布。已发布研究的允许名单不能删除成员。Prolific 会给名单内被试发送邮件，符合条件的人也能在 [Studies 页面](https://participant-help.prolific.com/en/articles/445023-how-will-i-know-when-there-are-new-studies)查看。站内消息仅作为额外提醒。本地导出不会发送邀请。保留首批名单，避免重复邀请。
+- 仅新抽样时使用 `freeze --seed`。已有名单用 `freeze --roster` 核对数据库语言复核、分数、排除条件和 16 格人数。后者只接受与复核表一致的 160 人方案，CSV 的顺序 1–4 会转为应用的 0–3。保留问卷初答，另存纠正标记。
+- 以合格样本的总分排序，两端各取最接近 27% 的整数人，中间其余全部保留为候选。并列先按种子打散，再在各层随机抽取 52 / 56 / 52。每个模型共 40 人，各层尽量平衡四种顺序。任一层人数不足时只允许查看计划。正式默认每个人提交后满 72 小时才可进入第二轮。已入选不代表已发放邀请。
+- 导出写入 `exports/环境-时间/`，每次新建。打开 **overview.html** 可查看筛选分布、模型分配及不同位置的耗时和回答长度。PRIVATE_invitations.csv 含独立联系名单，PRIVATE_first16.csv 从 16 种组合各取一名，是 160 个名额的子集。两份名单都要筛选 interval_met 为 True、started 为 False 的记录。只将选中的 prolific_id 一列填入第二轮的 [Prolific Custom allowlist](https://researcher-help.prolific.com/en/articles/445163-how-can-i-invite-specific-participants-to-my-study)，不要上传其他列或筛选结果。确认名额和名单后再发布。已发布研究的允许名单不能删除成员。Prolific 会给名单内被试发送邮件，符合条件的人也能在 [Studies 页面](https://participant-help.prolific.com/en/articles/445023-how-will-i-know-when-there-are-new-studies)查看。站内消息仅作为额外提醒。本地导出不会发送邀请。保留首批名单，避免重复邀请。
 - 仅在确认原邀请已过期、被试尚未开始第二轮时，用 `python manage.py replace --sid 研究编号` 查看同层候补。加 `--commit` 才会替换原资格并沿用相同模型与顺序。随后重新导出。回邀候选与分析表分开，需映射时仅在受控数据库中查询 pid、sid。
 - screening.csv 存每题值和四维均分，topics.csv 按题含位置、是否跳过、收尾和评价，turns.csv 存最终文本与完整模型回复，events.csv 存调用尝试及朗读事件。按 sid、session_id、turn 关联。统计普通轮时排除 closing 为 True 的记录。敏感文本仍需人工去标识，不能将导出表直接公开。导出为表格软件安全起见，对可能作为公式的文本加前缀单引号，库内保留原文。原始音频和 Prolific ID 不进入分析表，录音对象路径可在私有 turns.csv 中关联。
 

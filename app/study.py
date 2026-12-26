@@ -49,8 +49,11 @@ def assignment(model, order):
     return dict(model=model, model_id=cfg.MODELS[model], order=order, topics=cfg.ORDERS[order],
                 version=cfg.STUDY["version"], assigned_at=now())
 
+def eligible(p):
+    return not p["exclusions"] or (p["exclusions"]==["language"] and p.get("language_reviewed") is True)
+
 def ready(p):
-    return bool(p and p.get("screen_time") and not p["exclusions"] and p.get("invited")
+    return bool(p and p.get("screen_time") and eligible(p) and p.get("invited")
                 and now()>=p["screen_time"]+cfg.WAIT_HOURS*3600)
 
 def make_topic(p):
@@ -79,7 +82,9 @@ def finish(p,s):
 def ratings(form):
     return {key:number(form,key,7) for key in RATINGS}
 
-def freeze(pool,seed,targets=(80,40,80)):
+TARGETS=(52,56,52)
+
+def freeze(pool,seed,targets=TARGETS):
     """Freeze a single screening cohort. Never reveal strata to dialogue models."""
     rng=random.Random(seed)
     require(not any(p.get("cohort") for p in pool),"The cohort is already frozen.")

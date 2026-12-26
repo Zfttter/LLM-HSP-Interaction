@@ -2,7 +2,7 @@
 import re
 import secrets
 import uuid
-from app import audio_storage
+from app import audio_storage, behavior
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
@@ -96,7 +96,7 @@ def person(request,phase):
 
 @app.get("/health")
 def health():
-    return {"status":"ok","mode":cfg.MODE}
+    return {"status":"ok","mode":cfg.MODE,"capture":behavior.VERSION,"protocol":cfg.STUDY["version"]}
 
 @app.get("/")
 def home(request:Request):
@@ -117,7 +117,8 @@ def entry(phase:int,request:Request):
         if phase==2 and not cfg.PREVIEW:
             missing=[k for k in ("GPT",p["assignment"]["model"]) if not providers.key_configured(k)]
             require(not missing,"The study is temporarily unavailable. Please contact the research team.",503)
-        return view(request,"consent",phase=phase,notice=cfg.TERMS[phase],retain=cfg.RETAIN_AUDIO)
+        return view(request,"consent",phase=phase,notice=cfg.TERMS[phase],retain=cfg.RETAIN_AUDIO,
+                    voice_required=cfg.REQUIRE_VOICE,allow_notes=cfg.ALLOW_NOTE_TEXT)
     owner(request,p,phase)
     if phase==1 and not p.get("screen_time"):
         return view(request,"screen",phase=1,items=DOES,bfi=BFI_ITEMS)
@@ -135,7 +136,8 @@ def entry(phase:int,request:Request):
         return view(request,"rate",ai_name="the AI",**common)
     title,body,invite=cfg.CARDS[s["topic"]].split("\n\n")
     return view(request,"chat",ui=cfg.UI,title=title,body=body,invite=invite,
-                limit=cfg.MAX_TURNS,retain=cfg.RETAIN_AUDIO,**common)
+                limit=cfg.MAX_TURNS,retain=cfg.RETAIN_AUDIO,voice_required=cfg.REQUIRE_VOICE,
+                save_notes=cfg.ALLOW_NOTE_TEXT and p["consent2"].get("notes",False),**common)
 
 @app.post("/consent/{phase}")
 def consent(phase:int,request:Request,data=Depends(checked)):
@@ -154,7 +156,9 @@ def consent(phase:int,request:Request,data=Depends(checked)):
         p[f"consent{phase}"]=dict(at=store.now(),version=cfg.CONSENT_VERSION,notice=cfg.TERMS[phase],
               submission=request.session.get(f"submission{phase}",""),audio=phase==2 and cfg.RETAIN_AUDIO)
         if phase==2:
-            p["consent2"]["protocol"]=cfg.STUDY["version"]
+            p["consent2"].update(protocol=cfg.STUDY["version"],capture=behavior.VERSION,
+                voice_required=cfg.REQUIRE_VOICE,notes_offered=cfg.ALLOW_NOTE_TEXT,
+                notes=cfg.ALLOW_NOTE_TEXT and data.get("notes")=="yes")
     return redirect(phase)
 
 @app.post("/screen")
@@ -209,13 +213,6 @@ async def transcribe(request:Request,data=Depends(checked)):
     except Exception:
         raise HTTPException(503,"Transcription failed. Please try again.")
 
-def time_field(data,name):
-    try:
-        value=int(data.get(name,0))
-    except (TypeError,ValueError):
-        return None
-    return value if 0<=value<=86400000 else None
-
 def send(request,data,audio,mime):
     pid=person(request,2)
     text=data.get("message","")
@@ -225,6 +222,13 @@ def send(request,data,audio,mime):
         owner(request,p,2)
         s,n=existing_turn(p,data)
         require(not audio or p["consent2"].get("audio"),"Audio storage was not enabled at consent.",403)
+        voice=data.get("voice")=="1"
+        require(not cfg.REQUIRE_VOICE or (voice and audio and p["consent2"].get("audio")),
+                "Please record a voice message and review the transcript before sending.",422)
+        metrics=behavior.capture(data,voice)
+        note=data.get("draft_final_text")
+        if cfg.ALLOW_NOTE_TEXT and p["consent2"].get("notes") and isinstance(note,str):
+            metrics["draft_final_text"]=note[:4000]
         assignment=p["assignment"]
         require(assignment["version"]==cfg.STUDY["version"] and
                 assignment["model_id"]==cfg.MODELS.get(assignment["model"]),
@@ -262,7 +266,11 @@ def send(request,data,audio,mime):
              closing=n==cfg.MAX_TURNS,submitted_at=attempt["at"],received_at=store.now(),
              audio_saved=bool(audio_path),audio_path=audio_path,audio_mime=mime,audio_bytes=len(audio) if audio else 0,input_mode="voice" if data.get("voice")=="1" else "typed",
              transcript_edited=data.get("edited")=="1",
-             timing={k:time_field(data,k) for k in ("first_action_ms","record_ms","edit_ms","elapsed_ms")}))
+             timing=metrics, user_chars=len(text), user_words=len(text.split()),
+             assistant_chars=len(response), assistant_words=len(response.split()),
+             asr_model=("simulated" if cfg.PREVIEW else providers.STT_MODEL) if voice else None,
+             tts_model="local" if cfg.PREVIEW else providers.TTS_MODEL,
+             tts_voice_used="local" if cfg.PREVIEW else providers.TTS_VOICE))
         if n==cfg.MAX_TURNS:
             study.finish(p,s)
     return {"reply":response,"turn":n,"last":n==cfg.MAX_TURNS}
@@ -290,11 +298,13 @@ def speech(request:Request,data=Depends(checked)):
 def event(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
-        require(data.get("kind") in ("audio_stopped","audio_ended","audio_started","audio_failed","stt_failed"))
+        require(data.get("kind") in ("audio_stopped","audio_ended","audio_started","audio_failed","audio_cancelled","stt_failed","mic_failed","record_started","record_ended","transcript_shown","chat_opened"))
         s=next((s for s in p["sessions"] if s["id"]==data.get("session_id")),None)
         require(s and len(s["events"])<150)
         s["events"].append(dict(kind=data["kind"],turn=study.number(data,"turn",cfg.MAX_TURNS),
-                                at=store.now(),ms=time_field(data,"ms")))
+                                at=store.now(),ms=behavior.number(data,"ms"),
+                                client_at=behavior.number(data,"client_at",9999999999999),
+                                take=behavior.number(data,"take",10000)))
     return {"ok":True}
 
 @app.post("/decline-topic")
@@ -313,7 +323,7 @@ def rate(request:Request,data=Depends(checked)):
         owner(request,p,2)
         s=study.current(p,data,"rate")
         require(s["status"]=="complete" and len(s["turns"])==cfg.MAX_TURNS)
-        s.update(ratings=study.ratings(data),rated_at=store.now())
+        s.update(ratings=study.ratings(data),rated_at=store.now(),rating_ms=behavior.number(data,"rating_ms"))
         study.make_topic(p)
     return redirect(2)
 
