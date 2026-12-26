@@ -1,5 +1,14 @@
 # HSP × LLM　｜　英文对话材料 v1.1
 
+> 2026-12-26 更新。当前版本以 app/HSP-live-en-v1.json 和下述内容为准。下文早期方案仅留作设计记录。
+>
+> 已恢复旧版 Sage、Willow、Juniper 对话界面，第四题使用 Fern。三项题面来自历史版本 be38a36，Overwhelm 来自第一版画布。顺序沿用原分配，名称按位置变化，同一人使用相同对话模型。题面包括具体感官和情绪举例，分析 S 时需考虑提示引发的复述。
+>
+> 参与者选 nova、onyx 或 alloy 后使用同一声音。开始时由 AI 先问候，首题多一次轻松热身，不问真名。之后各题打招呼后直接进入五轮，不强制倒计时。热身第 0 轮单列在 warmups.csv，不进入四题的 20 条正式发言、推断或追问率。160 人完整走完共 3,360 份发送的录音。事件的 source 区分问候、热身和话题，首条正式发言的上一段语音为问候或热身回应。录音提示和计时器在真正开始录音后出现。
+>
+> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。Prolific 参与选项适用于敏感生成式 AI 任务。招募页草案见 PROLIFIC_PHASE2.md。
+
+
 **用途**　第二轮英文实时对话。供四个模型共用。下列英文块可直接复制。中文标题、研究编号和操作说明只给研究者看。后台人格评分另开请求。
 
 ## 01　对话模型的系统提示词
@@ -38,7 +47,7 @@ You'll have four separate conversations with an AI. You'll speak first. For each
 
 Choose a different everyday experience for each topic if you can. Small events are fine. Leave out names and identifying details. You can continue your story even when the AI does not ask a question.
 
-If you prefer not to discuss a topic, you can decline it at any time without losing payment. You will move on without rating it.
+
 ```
 
 ### 第 1 至 4 次 AI 回复后，输入框旁显示同一句辅助说明
@@ -47,7 +56,7 @@ If you prefer not to discuss a topic, you can decline it at any time without los
 You can reply to the AI or continue your story, even if the AI hasn't asked a question.
 ```
 
-按钮文案为 `Stop audio` 和 `I prefer not to discuss this topic`。停止朗读仅停止声音，屏幕文字保留。
+按钮文案为 `Stop audio` 和 `Participant options & support`。停止朗读仅停止声音，屏幕文字保留。
 
 ## 03　每次只展示一张英文话题卡
 

@@ -30,8 +30,11 @@ def audit(pool,verify_files=False):
                 issues['unfinished_topic']+=1
             counts['failed_requests']+=sum(a['status']=='failed' for a in s['attempts'])
             counts['playback_failures']+=sum(e['kind']=='audio_failed' for e in s['events'])
-            for n,t in enumerate(turns,1):
-                counts['sent']+=1
+            items=list(enumerate(turns,1))
+            if s.get("warmup"):
+                items.append((0,s["warmup"]))
+            for n,t in items:
+                counts['sent' if n else 'warmups']+=1
                 m=t.get('timing',{})
                 if t['turn']!=n or not t.get('user') or not t.get('assistant'):
                     issues['turn_or_text']+=1

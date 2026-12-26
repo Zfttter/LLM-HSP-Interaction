@@ -5,8 +5,12 @@
 <form method="post" action="/exit"><input type="hidden" name="csrf" value="{{csrf}}">
 <label for="feedback">What, if anything, stood out about your experience across the conversations? (Optional)</label>
 <textarea id="feedback" rows="4" name="feedback" maxlength="5000" class="form-control"></textarea>
-<h2>Optional data sharing</h2><p>May the research team make de-identified transcripts and survey answers available to other researchers for academic research? Recordings are excluded. Your choice does not affect payment. If you leave this blank, your data will stay within this study.</p>
+<h2>Optional data sharing</h2><p>May the research team make de-identified transcripts and survey answers available to other researchers for academic research? This choice covers text and surveys only. Neither choice affects payment. Blank answers mean no permission.</p>
 <label class="consent"><input type="radio" name="sharing" value="yes"> Yes, I agree to this sharing.</label>
-<label class="consent"><input type="radio" name="sharing" value="no"> No, keep my data within this study.</label>
+<label class="consent"><input type="radio" name="sharing" value="no"> No, keep my text and survey data within this study.</label>
+{% if retain or preview %}<h2>Optional public release of voice recordings</h2>
+<p>May we publish your submitted voice recordings, including your warm-up, in a public research dataset? We would remove direct identifiers where possible, but your voice and the details you mention could identify you. Anyone could download, copy or reuse the recordings. We may be unable to retrieve copies after release.</p>
+<label class="consent"><input type="radio" name="audio_publication" value="yes"> Yes, I agree to public release of my voice recordings.</label>
+<label class="consent"><input type="radio" name="audio_publication" value="no"> No, use my recordings only within this study.</label>{% endif %}
 <button class="btn btn-primary">Finish study →</button></form></section>
 {% endblock %}

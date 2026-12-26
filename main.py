@@ -2,6 +2,8 @@
 import re
 import secrets
 import uuid
+from functools import lru_cache
+import httpx
 from app import audio_storage, behavior
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
@@ -38,7 +40,7 @@ async def private(request, call_next):
 
 def view(request,template,**kwargs):
     return templates.TemplateResponse(request,template+".html",dict(
-       preview=cfg.PREVIEW,csrf=request.session.setdefault("csrf",secrets.token_urlsafe(28)),
+       preview=cfg.PREVIEW,technical=bool(request.session.get("test_until")),sage=kwargs.get("phase")==2,csrf=request.session.setdefault("csrf",secrets.token_urlsafe(28)),
        support=cfg.SUPPORT,**kwargs))
 
 @app.exception_handler(HTTPException)
@@ -92,6 +94,8 @@ async def checked(request:Request):
 
 def person(request,phase):
     require(request.session.get("phase")==phase,"Reopen the current study.",403)
+    if phase==2 and "test_until" in request.session:
+        require(request.session["test_until"]>store.now(),"This technical test has expired.",403)
     return request.session["pid"]
 
 @app.get("/health")
@@ -111,6 +115,9 @@ def entry(phase:int,request:Request):
     if request.url.query:
         return redirect(phase)
     p=store.get(pid)
+    if phase==2 and p and p.get("technical_test"):
+        require(p.get("test_until",0)>store.now(),"This technical test has expired.",403)
+        request.session["test_until"]=p["test_until"]
     if phase==2 and not study.ready(p):
         return view(request,"notice",phase=2,message="This follow-up is available by invitation after the screening interval. Please check your study link and start time.")
     if not (p and p.get(f"consent{phase}")):
@@ -123,19 +130,21 @@ def entry(phase:int,request:Request):
     if phase==1 and not p.get("screen_time"):
         return view(request,"screen",phase=1,items=DOES,bfi=BFI_ITEMS)
     if phase==1 or p["stage"]=="done":
-        return view(request,"done",phase=phase,code=cfg.CODES[phase],
+        return view(request,"done",phase=phase,code="TECHNICAL-TEST" if p.get("technical_test") else cfg.CODES[phase],
                     reasons=p["exclusions"] if phase==1 else [],
                     report=p["does"]["means"] if phase==2 else {},bfi=p["bfi"] if phase==2 else {})
     if p["stage"]=="intro":
-        return view(request,"intro",phase=2,intro=cfg.UI["introduction_once"])
+        return view(request,"intro",phase=2,intro=cfg.UI["introduction_once"],voices=cfg.UI["voices"],
+                    ordered_topics=[cfg.CARDS[k].split("\n\n",1) for k in p["assignment"]["topics"]])
     if p["stage"]=="exit":
-        return view(request,"exit",phase=phase)
+        return view(request,"exit",phase=phase,retain=p["consent2"]["audio"])
     s=p["sessions"][-1]
     common=dict(phase=phase,s=s,topic_index=s["position"],num_topics=len(cfg.CARDS))
     if p["stage"]=="rate":
-        return view(request,"rate",ai_name="the AI",**common)
-    title,body,invite=cfg.CARDS[s["topic"]].split("\n\n")
-    return view(request,"chat",ui=cfg.UI,title=title,body=body,invite=invite,
+        return view(request,"rate",ai_name=s.get("name","the AI"),**common)
+    title,body=cfg.CARDS[s["topic"]].split("\n\n",1)
+    return view(request,"chat",ui=cfg.UI,topic_name=title,topic_prompt=body,ai_name=s.get("name","Sage"),
+                warmup=needs_warmup(s),per_topic_turns=cfg.MAX_TURNS,
                 limit=cfg.MAX_TURNS,retain=cfg.RETAIN_AUDIO,voice_required=cfg.REQUIRE_VOICE,
                 save_notes=cfg.ALLOW_NOTE_TEXT and p["consent2"].get("notes",False),**common)
 
@@ -146,6 +155,7 @@ def consent(phase:int,request:Request,data=Depends(checked)):
     with store.edit(pid,create=phase==1) as (p,db):
         require(p is not None and not p.get(f"consent{phase}"))
         if phase==2:
+            require(not p.get("technical_test") or p.get("test_until",0)>store.now(),"Test expired.",403)
             require(study.ready(p),"You do not have an active invitation.",403)
             a=p["assignment"]
             require(a["version"]==cfg.STUDY["version"] and cfg.MODELS.get(a["model"])==a["model_id"],
@@ -156,7 +166,7 @@ def consent(phase:int,request:Request,data=Depends(checked)):
         p[f"consent{phase}"]=dict(at=store.now(),version=cfg.CONSENT_VERSION,notice=cfg.TERMS[phase],
               submission=request.session.get(f"submission{phase}",""),audio=phase==2 and cfg.RETAIN_AUDIO)
         if phase==2:
-            p["consent2"].update(protocol=cfg.STUDY["version"],capture=behavior.VERSION,
+            p["consent2"].update(information_version="sage-consent-v1",protocol=cfg.STUDY["version"],capture=behavior.VERSION,
                 voice_required=cfg.REQUIRE_VOICE,notes_offered=cfg.ALLOW_NOTE_TEXT,
                 notes=cfg.ALLOW_NOTE_TEXT and data.get("notes")=="yes")
     return redirect(phase)
@@ -178,13 +188,22 @@ def start(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
         require(p.get("stage")=="intro")
+        voice=data.get("voice","nova")
+        require(voice in cfg.UI["voices"],"Please choose a voice.",422)
+        p["voice"]=voice
         study.make_topic(p)
     return redirect(2)
 
+def needs_warmup(s):
+    return s["position"]==1 and not s.get("warmup") and not s["turns"] and bool(s.get("greeting"))
+
+def turn_index(data):
+    return 0 if str(data.get("turn"))=="0" else study.number(data,"turn",cfg.MAX_TURNS)
+
 def existing_turn(p,data):
     s=study.current(p,data)
-    n=study.number(data,"turn",cfg.MAX_TURNS)
-    require(n==len(s["turns"])+1)
+    n=turn_index(data)
+    require(n==(0 if needs_warmup(s) else len(s["turns"])+1))
     require(not s.get("pending") or store.now()-s["pending"]["at"]>100,
             "A reply is still in progress. Please wait and reload.")
     return s,n
@@ -241,27 +260,31 @@ def send(request,data,audio,mime):
             attempt["audio_path"] = audio_path
         s["pending"]=attempt
         s["attempts"].append(attempt)
-        system=cfg.system_prompt(s["topic"],n)
+        system=cfg.system_prompt(s["topic"],n) if n else None
         messages=study.history(s)+[dict(role="user",content=text)]
     # Do not hold a database lock during the provider request.
     try:
-        response,actual_model,metadata=providers.generate(assignment["model"],assignment["model_id"],messages,system)
+        if n:
+            response,actual_model,metadata=providers.generate(assignment["model"],assignment["model_id"],messages,system)
+        else:
+            response,actual_model,metadata=cfg.UI["warmup_reply"],"scripted",{}
         require(bool(response.strip()))
         if audio_path:
             audio_storage.upload(audio_path, mime, audio)
-    except Exception:
+    except Exception as err:
         with store.edit(pid) as (p,db):
             s=study.current(p,data)
             if s.get("pending",{}).get("id")==attempt["id"]:
                 s.pop("pending")
-                s["attempts"][-1].update(status="failed",finished_at=store.now())
+                s["attempts"][-1].update(status="failed",finished_at=store.now(),
+                    error_type=type(err).__name__,http_status=err.response.status_code if isinstance(err,httpx.HTTPStatusError) else None)
         raise HTTPException(503,"No reply was saved. Your message is still here. Please try again.")
     with store.edit(pid) as (p,db):
         s=study.current(p,data)
         require(s.get("pending",{}).get("id")==attempt["id"])
         s.pop("pending")
         s["attempts"][-1].update(status="ok",finished_at=store.now())
-        s["turns"].append(dict(turn=n,user=text,assistant=response,model=actual_model,system=system,
+        saved=dict(turn=n,user=text,assistant=response,model=actual_model,system=system,
              **metadata,mode=cfg.MODE,
              closing=n==cfg.MAX_TURNS,submitted_at=attempt["at"],received_at=store.now(),
              audio_saved=bool(audio_path),audio_path=audio_path,audio_mime=mime,audio_bytes=len(audio) if audio else 0,input_mode="voice" if data.get("voice")=="1" else "typed",
@@ -270,7 +293,11 @@ def send(request,data,audio,mime):
              assistant_chars=len(response), assistant_words=len(response.split()),
              asr_model=("simulated" if cfg.PREVIEW else providers.STT_MODEL) if voice else None,
              tts_model="local" if cfg.PREVIEW else providers.TTS_MODEL,
-             tts_voice_used="local" if cfg.PREVIEW else providers.TTS_VOICE))
+             tts_voice_used=s.get("voice","nova"))
+        if n:
+            s["turns"].append(saved)
+        else:
+            s["warmup"]=saved
         if n==cfg.MAX_TURNS:
             study.finish(p,s)
     return {"reply":response,"turn":n,"last":n==cfg.MAX_TURNS}
@@ -282,15 +309,44 @@ async def turn(request:Request,data=Depends(checked)):
         audio,mime=await read_audio(data.get("audio"))
     return await run_in_threadpool(send,request,data,audio,mime)
 
+@lru_cache(maxsize=24)
+def fixed_speech(voice,kind):
+    # Only finite, predefined prompts can enter the cache.
+    text=cfg.UI[kind] if isinstance(kind,str) else cfg.UI["first_greeting" if kind==0 else "next_greeting"].format(name=cfg.UI["names"][kind])
+    return providers.speak(text,voice)
+
 @app.post("/api/speech")
 def speech(request:Request,data=Depends(checked)):
     p=store.get(person(request,2))
     owner(request,p,2)
-    require(not cfg.PREVIEW and p["stage"] in ("chat","rate"))
-    s=study.current(p,data,p["stage"])
-    require(study.number(data,"turn",cfg.MAX_TURNS)==len(s["turns"]))
+    kind=data.get("kind","reply")
+    if kind=="sample":
+        require(p["stage"]=="intro")
+        voice=data.get("voice")
+        require(voice in cfg.UI["voices"],"Unknown voice.",422)
+        tag="voice_sample"
+    else:
+        require(p["stage"] in ("chat","rate"))
+        s=study.current(p,data,p["stage"])
+        voice=s.get("voice","nova")
+        require(turn_index(data)==len(s["turns"]))
+        if kind=="greeting":
+            require(not s["turns"] and not s.get("warmup"))
+            tag=s["position"]-1
+        elif kind=="reply" and not s["turns"]:
+            require(s.get("warmup"))
+            tag="warmup_reply"
+        else:
+            require(kind=="reply" and s["turns"])
+            tag=None
     try:
-        return Response(providers.speak(s["turns"][-1]["assistant"]),media_type="audio/mpeg")
+        if cfg.PREVIEW:
+            # Only pre-rendered, fixed study text. Never call paid services in a preview.
+            key=tag if tag is not None else "reply-"+str(len(s["turns"]))
+            clip=(cfg.LOCAL/"voice-samples"/f"{voice}-{key}.mp3").read_bytes()
+        else:
+            clip=fixed_speech(voice,tag) if tag is not None else providers.speak(s["turns"][-1]["assistant"],voice)
+        return Response(clip,media_type="audio/mpeg")
     except Exception:
         raise HTTPException(503,"Audio is unavailable. The text is still visible.")
 
@@ -301,7 +357,8 @@ def event(request:Request,data=Depends(checked)):
         require(data.get("kind") in ("audio_stopped","audio_ended","audio_started","audio_failed","audio_cancelled","stt_failed","mic_failed","record_started","record_ended","transcript_shown","chat_opened"))
         s=next((s for s in p["sessions"] if s["id"]==data.get("session_id")),None)
         require(s and len(s["events"])<150)
-        s["events"].append(dict(kind=data["kind"],turn=study.number(data,"turn",cfg.MAX_TURNS),
+        s["events"].append(dict(kind=data["kind"],turn=turn_index(data),
+                                source=data.get("source") if data.get("source") in ("greeting","warmup","topic") else "topic",
                                 at=store.now(),ms=behavior.number(data,"ms"),
                                 client_at=behavior.number(data,"client_at",9999999999999),
                                 take=behavior.number(data,"take",10000)))
@@ -332,6 +389,11 @@ def exit_survey(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
         require(p["stage"]=="exit" and data.get("sharing","no") in ("yes","no"))
+        choice=data.get("audio_publication")
+        require(choice in (None,"yes","no") and (p["consent2"]["audio"] or choice is None),
+                "Please check your sharing choices.",422)
+        p.update(audio_publication=choice or "no",audio_answered=choice is not None,
+                 sharing_version="separate-public-audio-v1",sharing_at=store.now())
         p.update(sharing=data.get("sharing","no"),feedback=str(data.get("feedback",""))[:5000],
                  completed_at=store.now(),stage="done")
     return redirect(2)

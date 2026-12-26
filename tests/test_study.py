@@ -48,10 +48,29 @@ class StudyTests(unittest.TestCase):
         self.assertIn("About you",self.post("/consent/1",consent="yes").text)
         self.assertIn("DEMO-1",self.post("/screen",**answers()).text)
         notice=self.c.get("/phase2").text
-        for phrase in ("Conversations with AI","five messages","US $8","return your submission"):
+        for phrase in ("Conversations with AI","Five voice messages","US $8","return your submission"):
             self.assertIn(phrase,notice)
-        self.assertIn("You'll speak first",self.post("/consent/2",consent="yes").text.replace("&#39;","'"))
-        return self.post("/start")
+        self.assertIn("warm-up",self.post("/consent/2",consent="yes").text.replace("&#39;","'"))
+        r=self.post("/start",voice="onyx")
+        sid=value(r,"session_id")
+        self.assertNotIn("I prefer not to discuss",r.text)
+        self.assertIn("Click to speak",r.text)
+        self.assertEqual(self.post("/api/turn",session_id=sid,turn=1,message="too soon").status_code,409)
+        self.warmup(sid)
+        return self.c.get("/phase2")
+
+    def warmup(self,sid):
+        from app import audio_storage
+        with patch.object(audio_storage,"upload"):
+            r=self.c.post("/api/turn",data=dict(self.data,turn=0,message="fictional warm-up",session_id=sid,voice="1",
+                capture_version="behavior-v1",total_attempts="1",first_record_started_at=120,record_started_at=120,
+                first_action_at=110,turn_shown_at=100,record_ended_at=180,preview_shown_at=190,client_submitted_at=200,
+                transcript_chars=18,draft_char_count=0,draft_revision_count=0,edit_char_distance=0,previous_audio="first"),
+                files={"audio":("demo","test","audio/webm")})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json()["turn"],0)
+        self.assertEqual(self.post("/api/turn",session_id=sid,turn=0,message="repeat").status_code,409)
+        self.assertEqual(store.get(self.pid)["sessions"][0]["turns"],[])
 
     def test_full(self):
         r=self.begin()
@@ -95,6 +114,11 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(spy.call_count,20)
         p=store.get(self.pid)
         self.assertEqual(p["sharing"],"no")
+        self.assertEqual(p["audio_publication"],"no")
+        self.assertFalse(p["audio_answered"])
+        self.assertEqual(p["voice"],"onyx")
+        self.assertEqual(p["sessions"][0]["warmup"]["user"],"fictional warm-up")
+        self.assertNotIn("fictional warm-up",str(list(score.jobs(p))))
         self.assertEqual([len(s["ratings"]) for s in p["sessions"]],[14]*4)
         tasks=list(score.jobs(p))
         self.assertEqual(len(tasks),8)
@@ -154,7 +178,7 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(list(score.jobs(p)),[])
         self.assertTrue(all(s["status"]=="skipped" and "ratings" not in s for s in p["sessions"]))
         first=p["sessions"][0]
-        self.assertEqual([a["status"] for a in first["attempts"]],["failed","ok"])
+        self.assertEqual([a["status"] for a in first["attempts"]],["ok","failed","ok"])
         self.assertEqual(first["events"][0]["ms"],400)
         self.assertEqual(first["turns"][0]["user"],"final edited text")
         self.assertTrue(first["turns"][0]["transcript_edited"])
@@ -205,7 +229,7 @@ class StudyTests(unittest.TestCase):
             with patch.object(audio_storage,"download",return_value=b"test"):
                 self.assertEqual(audit.audit([p],True)["issues"],{})
             with patch.object(audio_storage,"download",return_value=b"oops"):
-                self.assertEqual(audit.audit([p],True)["issues"],{"file_mismatch":1})
+                self.assertEqual(audit.audit([p],True)["issues"],{"file_mismatch":2})
             out=Path(tmp.name)/"voice-proof"
             manage.export([p],out)
             with (out/"turns.csv").open(encoding="utf-8-sig") as f:
@@ -220,12 +244,29 @@ class StudyTests(unittest.TestCase):
             self.c.get("/phase2")
             self.post("/consent/2",consent="yes",notes="yes")
             sid=value(self.post("/start"),"session_id")
+            self.warmup(sid)
             with patch.object(providers,"generate",wraps=providers.generate) as spy:
                 self.post("/api/turn",session_id=sid,turn=1,message="sent",draft_final_text="private note")
                 self.assertNotIn("private note",str(spy.call_args))
             p=store.get(self.pid)
             self.assertEqual(p["sessions"][0]["turns"][0]["timing"]["draft_final_text"],"private note")
             self.assertNotIn("private note",str(study.history(p["sessions"][0])))
+
+    def test_public_audio_separate_and_optional(self):
+        with patch.object(cfg,"RETAIN_AUDIO",True):
+            page=self.begin()
+            for i in range(4):
+                page=self.post("/decline-topic",session_id=value(page,"session_id"),turn=1)
+            self.assertIn('name="audio_publication"',page.text)
+            self.assertEqual(self.post("/exit",sharing="no",audio_publication="maybe").status_code,422)
+            self.assertIn("DEMO-2",self.post("/exit",sharing="no",audio_publication="yes").text)
+            p=store.get(self.pid)
+            self.assertEqual((p["sharing"],p["audio_publication"],p["audio_answered"]),("no","yes",True))
+            out=Path(tmp.name)/"audio-opt-in"
+            manage.export([p],out)
+            with (out/"screening.csv").open(encoding="utf-8-sig") as f:
+                row=next(csv.DictReader(f))
+                self.assertEqual((row["sharing"],row["audio_publication"]),("no","yes"))
 
     def test_timing_exposures(self):
         from app import behavior

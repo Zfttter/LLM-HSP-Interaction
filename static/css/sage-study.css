@@ -1,0 +1,82 @@
+/* Keep the original Sage stylesheet intact. Adapt only the two-visit controls. */
+[hidden]{display:none!important}
+body {background:#FAFAF8}
+.main-content{width:100%}
+.card p{line-height:1.55;margin:0 0 .85rem}
+.card h2{margin-top:1.3rem;font-size:1.16rem}
+.eyebrow,.section-eyebrow{color:#547132;letter-spacing:.1em;font-size:.78rem;text-transform:uppercase;margin-bottom:.6rem}
+.lines,.sage-topic-prompt,.msg-bubble{white-space:pre-line;overflow-wrap:anywhere}
+.muted,.info,.study-tools,.site-footer,.demo,.quiet{font-size:.85rem;color:#4a6640}
+.demo{text-align:center;padding:.25rem;background:#f3f5ec}
+.site-footer{padding:.65rem;margin:0;text-align:center}
+.card .info,.data-quality-notice{margin:.9rem 0}
+.info summary,.study-tools summary{cursor:pointer;font-weight:500;color:#426d14;padding:.45rem 0}
+.card details[open] summary{margin-bottom:.65rem}
+.consent{display:flex;align-items:baseline;gap:.65rem;margin:.75rem 0;line-height:1.5;cursor:pointer}
+.consent input,.voice-option-card input{accent-color:#4c761c;flex-shrink:0}
+.card form button.btn-primary{margin-top:.8rem}
+.voice-options-row{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:flex-start}
+.voice-option-card{min-width:110px;flex:1;cursor:pointer}
+.voice-option-card label{cursor:pointer}
+#previewStatus{color:#6b5700}
+#feedback{width:100%;padding:.7rem;border-radius:10px;border:1px solid #b8cea7;font:inherit;margin-top:.6rem}
+.track{display:flex;gap:1rem;align-items:center}
+.track progress{width:100%;accent-color:#78a23c}
+.quiet{border:1px solid #bfcea1;background:white;padding:6px 10px;border-radius:8px}
+.main-content:has(.chat-layout){padding-top:.65rem;padding-bottom:0}
+.sage-hero{padding:.6rem;margin-bottom:.8rem}
+.sage-hero-leaf{margin:0}
+.chat-layout{height:calc(100dvh - 160px);min-height:550px}
+.demo + .main-content .chat-layout{height:calc(100dvh - 190px)}
+.chat-main,.chat-messages,.sage-input-row{min-width:0;min-height:0}
+.chat-main{min-width:0}
+.chat-messages{scroll-behavior:auto}
+.chat-status-bar{gap:.55rem;flex-wrap:wrap;min-height:33px}
+.chat-topic-indicator{justify-content:space-between}
+.chat-topic-indicator .sage-sidebar-toggle{position:static;transform:none}
+.sage-topic-body .sage-topic-prompt{font-size:.88rem;line-height:1.55}
+#turnLabel{text-align:center}
+#pttState{padding-bottom:0}
+#pttState .sage-ptt-row{padding:.65rem 0}
+.sage-ptt-tip{margin:.35rem auto}
+.sage-send-btn:disabled{opacity:.48}
+.sage-transcript-text{min-width:0;resize:vertical}
+.sage-scratchpad-box{min-height:106px}
+.sage-scratchpad-textarea{min-height:55px}
+#finished{text-align:center}
+#rate{display:inline-block;text-decoration:none}
+.countdown-gate{overflow:auto}
+.countdown-content{padding:1rem;align-items:center;text-align:center;gap:.7rem}
+.countdown-sub{max-width:360px}
+.study-tools{padding:.1rem 0;text-align:center}
+.study-tools summary{font-weight:400}
+.sage-chat-main:has(#countdownGate:not([hidden])) > :not(#countdownGate){visibility:hidden}
+@media (max-width:760px){
+ .main-content:has(.chat-layout){padding:.5rem}
+ .chat-layout,.demo + .main-content .chat-layout{display:flex;flex-direction:column;height:auto;min-height:auto;gap:.45rem}
+ .chat-layout .chat-sidebar{width:100%;display:flex;max-height:none;padding:.6rem}
+ .chat-layout.sidebar-collapsed .chat-sidebar{display:none}
+ .sage-topic-box--static{flex:auto}
+ .sage-topic-body{max-height:27vh}
+ .sage-scratchpad-box{flex:auto;min-height:0}
+ .sage-scratchpad-textarea{height:3.2rem;max-height:120px}
+ .chat-main{flex:none;min-height:480px;height:74dvh}
+ .chat-topic-indicator{font-size:.78rem;gap:.4rem;padding:.45rem}
+ .chat-topic-indicator-text{gap:.28rem;flex-wrap:wrap}
+ .sage-hero{padding:.25rem}
+ .sage-hero-leaf{display:inline}
+ .sage-tagline{display:inline}
+ .sage-sidebar-toggle{flex-shrink:0}
+ .sage-ptt-tip{font-size:.77rem}
+ .card{padding:1.2rem}
+ .voice-option-card{min-width:78px;padding:.45rem}
+ .voice-option-card .voice-option-label,.voice-preview-btn{font-size:.76rem}
+}
+@media(prefers-reduced-motion:reduce){.msg-new,.sage-ptt-btn{animation:none}}
+/* The focus halo breathes without moving the recording target. */
+@keyframes ptBreathe{0%,100%{box-shadow:0 3px 14px #3b6d1150}50%{box-shadow:0 4px 22px #3b6d117d}}
+.sage-ptt-btn:hover:not(:disabled){transform:none}
+.sage-ptt-btn.recording{animation:none}
+
+.sage-ptt-btn.recording:hover:not(:disabled){background:#ad6023}
+.sage-topic-body .sage-topic-prompt{text-align:left;hyphens:none}

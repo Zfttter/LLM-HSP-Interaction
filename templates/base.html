@@ -3,16 +3,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf }}">
 <title>Everyday experiences · Research study</title>
-<link rel="stylesheet" href="/static/css/base.css"><link rel="stylesheet" href="/static/css/study.css">
+{% if sage %}<link rel="stylesheet" href="/static/css/style.css"><link rel="stylesheet" href="/static/css/sage-study.css">{% else %}<link rel="stylesheet" href="/static/css/base.css"><link rel="stylesheet" href="/static/css/study.css">{% endif %}
 </head>
 <body>
-<header><div class="mast">
+{% if not sage %}<header><div class="mast">
 <svg viewBox="0 0 38 38" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 35V19Q18 6 3 6Q3 23 19 23M19 22Q19 5 34 3Q35 20 19 22M5 12L19 23L31 9"/></svg>
 <span>Everyday experiences</span>
 {% if phase %}<span class="tag">Study {{phase}} / 2</span>{% endif %}
-</div></header>
-{% if preview %}<div class="demo"><a href="/">Local preview</a> · Simulated AI and transcription · Use fictional details</div>{% endif %}
-<main>{% block body %}{% endblock %}</main>
-<footer>Questions? Contact the study team via Prolific. &nbsp; <a href="{{support}}" target="_blank" rel="noreferrer">Find support</a></footer>
+</div></header>{% endif %}
+{% if technical %}<div class="demo">Live technical test · Fictional material only · No Prolific submission</div>{% endif %}
+{% if preview %}<div class="demo"><a href="/">Local preview</a> · Simulated study · no paid calls · Use fictional details</div>{% endif %}
+<main{% if sage %} class="main-content"{% endif %}>{% block body %}{% endblock %}</main>
+<footer class="site-footer">Questions? Contact the study team via Prolific. &nbsp; <a href="{{support}}" target="_blank" rel="noreferrer">Find support</a></footer>
 <script src="/static/js/forms.js"></script>
 </body></html>

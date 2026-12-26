@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const data = $('chat').dataset, demo = data.demo === '1', limit = Number(data.limit);
   const token = document.querySelector('meta[name=csrf-token]').content;
-  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop'), decline = $('decline');
+  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop'), options = $('options');
   let count = Number(data.count), pending = false, recorder, recorded, original;
   const notes=$('scratchpad'), required=data.voiceRequired==='1';
   const now=()=>Math.round(performance.timeOrigin+performance.now());
@@ -16,22 +16,55 @@
   }
   let metrics=reset(count>0 || performance.getEntriesByType('navigation')[0]?.type==='reload');
   document.addEventListener('visibilitychange',()=>{if(document.hidden) metrics.hidden_count++;});
-  let epoch = 0, playing, utterance, audioAt;
+  let epoch = 0, playing, audioAt;
   const status = message => { $('status').textContent = message; };
   const touch = () => { metrics.first_action_at ??= now(); };
+  let warming=data.warmup==='1', typing=false, timer=null, audioSource;
+  const nextTurn=()=>warming?0:count+1;
+  const gate=$('countdownGate'),tip=$('pttTipText'), originalTip=tip.textContent;
   function sync() {
-    $('turnLabel').textContent = 'Your turn ' + Math.min(count+1,limit) + ' of ' + limit;
-    $('hint').hidden = count === 0;
-    $('composer').hidden = count >= limit;
-    $('rate').hidden = count < limit;
-    decline.elements.turn.value = count + 1;
-    $('declineBtn').disabled = pending || count >= limit;
-    send.disabled = pending || !!recorder || !box.value.trim() || (required && !recorded);
-    box.readOnly=required && !recorded;
-    notes.disabled=pending;
-    box.disabled = pending || !!recorder;
-    rec.disabled = pending;
+    const reviewing=!!recorded||typing;
+    $('turnLabel').textContent=warming?'Warm-up · not counted':('Your turn '+Math.min(count+1,limit)+' of '+limit);
+    $('currentRound').textContent=count;
+    document.querySelectorAll('.sage-dot').forEach((dot,i)=>dot.classList.toggle('sage-dot-done',i<count));
+    $('composer').hidden=count>=limit;
+    $('finished').hidden=count<limit;
+    $('pttState').hidden=reviewing&&!recorder;
+    $('previewState').hidden=!reviewing||!!recorder;
+    if($('typeExample')) $('typeExample').hidden=reviewing||!!recorder||pending;
+    options.elements.namedItem('turn').value=nextTurn();
+    options.hidden=count>=limit;
+    options.querySelector('button').disabled=pending;
+    send.disabled=pending||!!recorder||!box.value.trim()||(required&&!recorded);
+    box.readOnly=required&&!recorded;
+    notes.disabled=pending||count>=limit;
+    box.disabled=pending||!!recorder;
+    rec.disabled=$('rerecord').disabled=pending;
+    rec.classList.toggle('recording',!!recorder);
+    $('statusDot').className='sage-status-dot '+(recorder?'recording':pending?'processing':'idle');
+    if(!recorder) {
+      $('pttLabel').textContent=pending?'Please wait…':'Click to speak';
+      tip.textContent=warming?'A short answer is fine. Click to start, then click again to stop.':originalTip;
+    }
   }
+  function clock(start) {
+    const update=()=>{
+      const secs=Math.floor((now()-start)/1000);
+      $('pttLabel').textContent='🟠 '+[Math.floor(secs/60),secs%60].map(i=>String(i).padStart(2,'0')).join(':')+'  Click to stop';
+    };
+    update();timer=setInterval(update,250);
+    tip.textContent='🟠 Recording… Speak naturally and click again when you’re done.';
+  }
+  function toggle(btn,what,cls,off,on){
+    $(btn).onclick=()=>{
+      const closed=$(what).classList.toggle(cls);
+      $(btn).textContent=closed?off:on;
+      $(btn).setAttribute('aria-expanded',String(!closed));
+    };
+  }
+  toggle('topicCollapseBtn','topicBox','collapsed','Show','Hide');
+  toggle('sidebarToggleBtn','chat','sidebar-collapsed','▶ Show info','◀ Hide info');
+  if($('typeExample')) $('typeExample').onclick=()=>{typing=true;sync();box.focus();};
   const busy = flag => { pending = flag; sync(); };
   function body(turn, extra={}) {
     const fd = new FormData();
@@ -44,7 +77,7 @@
     return path === 'speech' ? res.blob() : res.json();
   }
   function event(kind,turn,ms=0) {
-    const fd = body(turn,{kind,ms,csrf:token,client_at:now(),take:metrics.total_attempts});
+    const fd = body(turn,{kind,ms,source:kind.startsWith("audio_")?audioSource:(warming?"warmup":"topic"),csrf:token,client_at:now(),take:metrics.total_attempts});
     if (navigator.sendBeacon) navigator.sendBeacon('/api/event',fd);
     else api('event',fd).catch(()=>{});
   }
@@ -53,15 +86,15 @@
     if (stop.hidden) return;
     stop.hidden = true;
     if (playing) { playing.pause(); URL.revokeObjectURL(playing.src); playing=null; }
-    if (utterance) { window.speechSynthesis.cancel(); utterance=null; }
     if (kind==='audio_stopped' && !audioAt) kind='audio_cancelled';
     metrics.previous_audio=kind.slice(6);
     if (kind==='audio_ended') metrics.ai_audio_ended_at=now();
     if (kind==='audio_stopped') metrics.ai_audio_stopped_at=now();
     event(kind,count,audioAt ? now()-audioAt : 0);
-    status(kind==='audio_failed' ? 'Audio unavailable. You can read the reply above.' : '');
+    status(kind==='audio_failed' ? (demo?'Text-only local sample.':'Audio unavailable. Read the reply above.') : count<limit?'Click the button to speak':'Conversation complete');
   }
-  async function play(text) {
+  async function play(kind='reply') {
+    audioSource=kind==='greeting'?'greeting':count===0?'warmup':'topic';
     const id = ++epoch, turn=count;
     stop.hidden=false; audioAt=null; status('Preparing audio…');
     const done = kind => { if(id===epoch) finishAudio(kind); };
@@ -71,29 +104,30 @@
       audioAt=now(); status('Playing reply…'); event('audio_started',turn);
     };
     try {
-      if (demo) {
-        const voice = speechSynthesis.getVoices().find(v=>v.localService && v.lang.startsWith('en'));
-        if (!voice) return done('audio_failed');
-        utterance = new SpeechSynthesisUtterance(text);
-        utterance.voice=voice; utterance.onstart=started;
-        utterance.onend=()=>done('audio_ended'); utterance.onerror=()=>done('audio_failed');
-        speechSynthesis.speak(utterance);
-      } else {
-        const audio = await api('speech',body(turn));
-        if (id!==epoch) return;
-        playing = new Audio(URL.createObjectURL(audio));
-        playing.onplaying=started;
-        playing.onended=()=>done('audio_ended'); playing.onerror=()=>done('audio_failed');
-        await playing.play();
-      }
+      const audio=await api('speech',body(turn,{kind}));
+      if(id!==epoch) return;
+      playing=new Audio(URL.createObjectURL(audio));
+      playing.onplaying=started;
+      playing.onended=()=>done('audio_ended'); playing.onerror=()=>done('audio_failed');
+      await playing.play();
     } catch {done('audio_failed');}
   }
   function append(role,text) {
-    const p=document.createElement('p'), b=document.createElement('b');
-    p.className=role; b.textContent=role==='user'?'You':'AI';
-    p.append(b,document.createTextNode(text)); $('log').append(p);
-    $('log').scrollTop=$('log').scrollHeight;
+    const log=$('log');
+    if(role==='user'){
+      const pair=document.createElement('div');
+      pair.className='message-pair';log.append(pair);
+    }
+    const msg=document.createElement('div'),bubble=document.createElement('div'),meta=document.createElement('div');
+    msg.className='message msg-new '+(role==='user'?'user-message':'ai-message');
+    bubble.className='msg-bubble'; bubble.textContent=text;
+    meta.className='msg-meta'; meta.textContent=role==='user'?'You · '+(warming?'Warm-up':count+1):document.querySelector('.sage-name').textContent;
+    msg.append(bubble,meta);log.lastElementChild.append(msg);
+    log.scrollTop=log.scrollHeight;
   }
+  $('readyBtn').onclick=()=>{gate.hidden=true;play('greeting');};
+  $('rerecord').onclick=()=>rec.click();
+  $('rate').onclick=()=>finishAudio();
   stop.onclick=()=>finishAudio();
   box.oninput=()=>{
     touch();
@@ -126,36 +160,36 @@
       r.ondataavailable=e=>{ if (e.data.size) chunks.push(e.data); };
       r.onstop=async () => {
         stream.getTracks().forEach(t=>t.stop());
-        recorder=null; rec.textContent='Record voice';
+        recorder=null;clearInterval(timer);
         const ended=now();
-        event('record_ended',count+1,ended-started);
+        event('record_ended',nextTurn(),ended-started);
         busy(true);status('Transcribing…');
         try {
           const blob=new Blob(chunks,{type});
           if(broken || !blob.size) throw Error('Recording failed. Please try again.');
-          const res=await api('transcribe',body(count+1,{audio:blob}));
+          const res=await api('transcribe',body(nextTurn(),{audio:blob}));
           recorded=blob; original=box.value=res.text;
           Object.assign(metrics,{record_started_at:started,record_ended_at:ended,preview_shown_at:now(),
             edit_count:0,first_edit_at:undefined,last_edit_at:undefined,recording_format:r.mimeType || type,
             sample_rate_hz:settings.sampleRate,channels:settings.channelCount,audio_bps:r.audioBitsPerSecond,
             echo_cancellation:settings.echoCancellation,noise_suppression:settings.noiseSuppression,
             auto_gain_control:settings.autoGainControl});
-          event('transcript_shown',count+1,now()-ended);
+          event('transcript_shown',nextTurn(),now()-ended);
           status(demo?'Simulated transcript. Edit the example below.':'Review your text before sending.');
-        } catch(e) {metrics.stt_failures++;event('stt_failed',count+1);status(e.message);}
+        } catch(e) {metrics.stt_failures++;event('stt_failed',nextTurn());status(e.message);}
         finally {busy(false);box.focus();}
       };
-      r.start(); recorder=r; started=now();
+      r.start(); recorder=r; started=now(); typing=false;clock(started);
       // Once a replacement take starts, never pair the old audio with the next transcript.
       recorded=original=null;box.value='';
       metrics.total_attempts++; metrics.first_record_started_at ??= started;
       for(const k of ['record_started_at','record_ended_at','preview_shown_at','first_edit_at','last_edit_at',
           'recording_format','sample_rate_hz','channels','audio_bps','echo_cancellation','noise_suppression','auto_gain_control']) delete metrics[k];
       metrics.edit_count=0;
-      event('record_started',count+1);rec.textContent='Stop recording';status('Recording…');
+      event('record_started',nextTurn());status('Recording…');
     } catch {
       stream?.getTracks().forEach(t=>t.stop());recorder=null;
-      metrics.mic_failures++; event('mic_failed',count+1);
+      metrics.mic_failures++; event('mic_failed',nextTurn());
       status('Microphone unavailable. Check your browser settings and try again.');
     } finally {busy(false);}
   };
@@ -169,20 +203,20 @@
       metrics.transcript_chars=chars(original.trim());
       metrics.edit_char_distance=editDistance(original.trim(),text);
     }
-    const fd=body(count+1,{message:text,voice:recorded?'1':'0',edited:recorded && text!==original.trim()?'1':'0'});
+    const fd=body(nextTurn(),{message:text,voice:recorded?'1':'0',edited:recorded && text!==original.trim()?'1':'0'});
     for(const [key,val] of Object.entries(metrics)) if(val!=null) fd.append(key,val);
     if(data.saveNotes==='1') fd.append('draft_final_text',notes.value);
     if (recorded && data.retain==='1') fd.append('audio',recorded);
     try {
       const res=await api('turn',fd);
       append('user',text); append('assistant',res.reply);
-      count=res.turn;box.value='';recorded=original=null;metrics=reset();
-      status('');sync();play(res.reply);
+      count=res.turn;warming=typing=false;box.value='';recorded=original=null;metrics=reset();
+      status('');sync();play();
     } catch(e) {status(e.message);}
     finally {busy(false);}
   };
-  decline.onsubmit=e=>{
-    if (!confirm('Decline this topic and continue without rating it? Your payment will not change. Previously sent responses will remain saved.')) {
+  options.onsubmit=e=>{
+    if (!confirm('Move past this task? Items you already sent remain saved. This will not affect payment.')) {
       e.preventDefault();
       return;
     }
@@ -192,8 +226,8 @@
       recorder.stream.getTracks().forEach(t=>t.stop());
     }
   };
-  window.addEventListener('pagehide',()=>{finishAudio();recorder?.stream.getTracks().forEach(t=>t.stop());});
-  if (demo && 'speechSynthesis' in window) speechSynthesis.getVoices();
-  if(count<limit) event('chat_opened',count+1);
+  window.addEventListener('pagehide',()=>{finishAudio();clearInterval(timer);if(recorder){recorder.onstop=null;recorder.stream.getTracks().forEach(t=>t.stop());}});
+
+  if(count<limit) event('chat_opened',nextTurn());
   sync();$('log').scrollTop=$('log').scrollHeight;
 })();

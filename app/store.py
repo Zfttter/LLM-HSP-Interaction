@@ -60,7 +60,8 @@ def save(db, p):
 
 def rows(db, lock=False):
     tail = " FOR UPDATE" if lock and not PREVIEW else ""
-    return [unpack(row) for row in db.execute(f"SELECT * FROM {TABLE} ORDER BY sid" + tail)]
+    records = (unpack(row) for row in db.execute(f"SELECT * FROM {TABLE} ORDER BY sid" + tail))
+    return [p for p in records if not p.get("technical_test")]
 
 @contextmanager
 def edit(pid, create=False):

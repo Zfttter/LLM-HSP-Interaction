@@ -28,7 +28,7 @@ def write_csv(path,rows):
             writer.writerow({k:safe(v) for k,v in row.items()})
 
 def export(pool,path):
-    screening,topics,turns,events,invites=[],[],[],[],[]
+    screening,topics,turns,events,invites,warmups=[],[],[],[],[],[]
     # A first batch of one invitation per model/order pair, without using outcomes.
     first_batch={}
     for candidate in pool:
@@ -41,7 +41,7 @@ def export(pool,path):
     path.mkdir(mode=0o700,parents=True,exist_ok=False)
     # Never export browser owner nonces, or join a recruitment ID onto a transcript.
     for p in pool:
-        if not p.get("screen_time"):
+        if not p.get("screen_time") or p.get("technical_test"):
             continue
         a=p.get("assignment",{})
         base=dict(sid=p["sid"],environment=cfg.MODE,tier=p.get("tier"),model=a.get("model"),
@@ -59,12 +59,18 @@ def export(pool,path):
             voice_required=p.get("consent2",{}).get("voice_required"),consent1_at=p["consent1"].get("at"),consent2_at=p.get("consent2",{}).get("at"),
             exclusions=p["exclusions"],language_reviewed=p.get("language_reviewed",False),rank=p.get("rank"),invited=p.get("invited",False),
             total=p["does"]["total"],cohort=p.get("cohort"),sharing=p.get("sharing"),feedback=p.get("feedback"),
+            consent_text_version=p.get("consent2",{}).get("information_version"),voice=p.get("voice"),
+            audio_publication=p.get("audio_publication"),audio_answered=p.get("audio_answered"),
+            sharing_at=p.get("sharing_at"),sharing_version=p.get("sharing_version"),
             **p["does"]["means"],**p["bfi"],**p["checks"],**p["background"],
             **{"does_"+i:v for i,v in p["does"]["items"].items()},
             **{"bfi_"+i:v for i,v in p["bfi_items"].items()}))
         for s in p.get("sessions",[]):
             common=dict(base,session_id=s["id"],topic=s["topic"],position=s["position"])
-            topics.append(dict(common,status=s["status"],started=s["started_at"],ended=s.get("ended_at"),
+            if s.get("warmup"):
+                w=s["warmup"]
+                warmups.append(dict(common,greeting=s.get("greeting"),**{k:v for k,v in w.items() if k not in ("model","timing")},**w["timing"]))
+            topics.append(dict(common,greeting=s.get("greeting"),name=s.get("name"),voice=s.get("voice"),status=s["status"],started=s["started_at"],ended=s.get("ended_at"),
                               rated=s.get("rated_at"),rating_ms=s.get("rating_ms"),n_turns=len(s["turns"]),
                               n_ordinary=sum(not t["closing"] for t in s["turns"]),**s.get("ratings",{})))
             for t in s["turns"]:
@@ -73,7 +79,7 @@ def export(pool,path):
             for row in s["events"]+s["attempts"]:
                 events.append(dict(common,**row))
     for name,rows in [("screening",screening),("topics",topics),("turns",turns),
-                      ("events",events),("PRIVATE_invitations",invites),("PRIVATE_first16",pilot)]:
+                      ("events",events),("warmups",warmups),("PRIVATE_invitations",invites),("PRIVATE_first16",pilot)]:
         write_csv(path/(name+".csv"),rows)
     (path/"overview.html").write_text(summary_page(pool),encoding="utf-8")
     (path/"dialogue.json").write_text(json.dumps(cfg.STUDY,ensure_ascii=False,indent=2))

@@ -44,10 +44,13 @@ uvicorn.run(main.app,port=int(sys.argv[1]),log_level='error',access_log=False)
             errors=[]
             p.on('pageerror',lambda e:errors.append(str(e)))
             p.on('response',lambda r: errors.append((r.url,r.status)) if r.status>=400 else None)
-            p.add_init_script("""Object.defineProperty(window,'speechSynthesis',{value:{
-                getVoices:()=>[{localService:true,lang:'en-US'}],
-                speak(u){ u.onstart(); setTimeout(()=>u.onend(),document.querySelectorAll('#log .assistant').length===1 ? 2500:90); },cancel(){} }});
-                window.SpeechSynthesisUtterance=class {};""")
+            c.route('**/api/speech', lambda route:route.fulfill(body=b'fake',content_type="audio/mpeg"))
+            p.add_init_script("""window.Audio=class {
+                constructor(url){this.src=url;}
+                async play(){ this.onplaying(); this.t=setTimeout(()=>this.onended(),
+                    document.querySelectorAll('#log .user-message').length===1 ? 2000:60); }
+                pause(){clearTimeout(this.t);}
+            };""")
             try:
                 p.goto(url+'/phase1?new=1')
                 p.check('input[name=consent]')
@@ -58,31 +61,40 @@ uvicorn.run(main.app,port=int(sys.argv[1]),log_level='error',access_log=False)
                 p.goto(url+'/phase2')
                 p.check('input[name=consent]')
                 p.click('form button.btn-primary')
-                p.click('form[action="/start"] button')
+                p.click('input[value="onyx"]')
+                p.click('form[action="/start"] button[type=submit]')
                 for j in range(4):
+                    p.click('#readyBtn')
                     p.wait_for_selector('#record')
-                    p.locator('details summary').click()
+                    if not j:
+                        p.click('#record')
+                        p.wait_for_selector('text=Click to stop')
+                        p.wait_for_timeout(360)
+                        p.click('#record')
+                        p.click('#send:enabled')
+                        p.wait_for_selector('text=Your turn 1 of 5')
                     p.fill('#scratchpad','NEVER_TRANSMIT_12')
                     p.fill('#scratchpad','NEVER_TRANSMIT')
                     for n in range(1,6):
                         assert p.locator('#message').get_attribute("readonly") is not None
                         for take in range(2 if n==1 else 1):
-                            p.click('#record')
-                            p.wait_for_selector('text=Stop recording')
+                            p.click('#rerecord' if take else '#record')
+                            p.wait_for_selector('text=Click to stop')
                             p.wait_for_timeout(360 if n!=5 else 1100)
                             p.click('#record')
                             p.wait_for_selector('#send:enabled')
                         before=p.input_value('#message')
                         p.fill('#message',before+'!')
                         p.click('#send')
-                        p.wait_for_function("n => document.querySelectorAll('#log .assistant').length===n",arg=n)
-                        if n==1:
-                            if p.locator('#stop').is_visible(): p.click('#stop',timeout=1500)
+                        p.wait_for_function("n => Number(document.querySelector('#currentRound').textContent)===n",arg=n)
+                        if n==1 and j: p.click('#stop',timeout=1500)
                         else:p.wait_for_timeout(145)
                     p.click('#rate')
                     p.click('[data-fill]')
                     p.click('form button.btn-primary')
                     print('topic',j+1,'completed',flush=True)
+                p.check('input[name=sharing][value=yes]')
+                p.check('input[name=audio_publication][value=no]')
                 p.click('form[action="/exit"] button')
                 p.wait_for_selector('text=DEMO-2')
                 print('client errors',errors[:5],flush=True)
@@ -109,7 +121,12 @@ with store.connection() as db:
         assert all('NEVER_TRANSMIT' not in f.read_text() for f in out.glob('*.csv'))
         assert all(bool(t['hesitation_ms']) == (t['previous_audio']=='ended') for t in ts)
         assert any(t['hesitation_ms'] for t in ts)
-        for t in ts:
+        warmups=csvrows(out/'warmups.csv')
+        assert len(warmups)==1 and warmups[0]['turn']=='0'
+        assert all(t['tts_voice_used']=='onyx' for t in ts)
+        screen=csvrows(out/'screening.csv')[0]
+        assert screen['sharing']=='yes' and screen['audio_publication']=='no'
+        for t in ts+warmups:
             blob=(Path(folder)/t['audio_path']).read_bytes()
             assert len(blob)==int(t['audio_bytes']) and hashlib.sha256(blob).hexdigest() in t['audio_path']
         print('verified all 20 synthetic audio files and exported records')

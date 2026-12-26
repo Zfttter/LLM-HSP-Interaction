@@ -79,10 +79,12 @@ def transcribe(audio,mime):
         data={"model":STT_MODEL,"language":"en","temperature":"0"})
     return r.raise_for_status().json()["text"]
 
-def speak(text):
+def speak(text, voice=TTS_VOICE):
+    if cfg.PREVIEW or voice not in cfg.UI["voices"]:
+        raise ValueError("Unavailable voice")
     r=httpx.post(BASE["GPT"]+"/audio/speech",timeout=35,
         headers={"Authorization":"Bearer "+key("GPT")},
-        json={"input":text,"voice":TTS_VOICE,"model":TTS_MODEL,"response_format":"mp3"})
+        json={"input":text,"voice":voice,"model":TTS_MODEL,"response_format":"mp3"})
     return r.raise_for_status().content
 
 

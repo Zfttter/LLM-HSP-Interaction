@@ -16,7 +16,7 @@
 <p>Your responses have been saved.</p>
 {% endif %}
 <div class="inset">Completion code &nbsp; <strong>{{code}}</strong></div>
-{% if not preview %}<a class="btn btn-primary" href="https://app.prolific.com/submissions/complete?cc={{code|urlencode}}">Return to Prolific →</a>
+{% if technical %}<p>Technical test complete. No Prolific submission.</p>{% elif not preview %}<a class="btn btn-primary" href="https://app.prolific.com/submissions/complete?cc={{code|urlencode}}">Return to Prolific →</a>
 {% elif phase==1 and not reasons %}<a class="btn btn-primary" href="/phase2">Preview the second visit →</a>{% else %}<a href="/">Return to preview</a>{% endif %}
 {% if report %}<details><summary>Your questionnaire results (optional)</summary>
 <p>These are averages of your own responses. They do not represent a diagnosis or an AI assessment.</p>
