@@ -81,10 +81,14 @@ async def checked(request:Request):
         data=await request.json()
     else:
         data=await request.form(max_files=1,max_fields=120,max_part_size=14*1024*1024)
-    require(isinstance(data,(dict,)) or hasattr(data,"multi_items"),"Invalid submission.",422)
-    token=request.headers.get("X-CSRF-Token") or data.get("csrf")
-    require(token==request.session["csrf"],"This page has expired. Reload before continuing.",403)
-    return data
+    try:
+        require(isinstance(data,dict) or hasattr(data,"multi_items"),"Invalid submission.",422)
+        token=request.headers.get("X-CSRF-Token") or data.get("csrf")
+        require(token==request.session["csrf"],"This page has expired. Reload before continuing.",403)
+        yield data
+    finally:
+        # Release temporary uploads even if an API call fails or validation rejects a turn.
+        await request.close()
 
 def person(request,phase):
     require(request.session.get("phase")==phase,"Reopen the current study.",403)
@@ -141,12 +145,16 @@ def consent(phase:int,request:Request,data=Depends(checked)):
         require(p is not None and not p.get(f"consent{phase}"))
         if phase==2:
             require(study.ready(p),"You do not have an active invitation.",403)
-            require(p["assignment"]["version"]==cfg.STUDY["version"])
+            a=p["assignment"]
+            require(a["version"]==cfg.STUDY["version"] and cfg.MODELS.get(a["model"])==a["model_id"],
+                    "This invitation needs to be updated. Please contact the researcher.",409)
             require(cfg.PREVIEW or all(providers.key_configured(k) for k in ("GPT",p["assignment"]["model"])),"The study is temporarily unavailable.",503)
             p.update(sessions=[],stage="intro")
         p[f"owner{phase}"]=request.session["owner"]
         p[f"consent{phase}"]=dict(at=store.now(),version=cfg.CONSENT_VERSION,notice=cfg.TERMS[phase],
               submission=request.session.get(f"submission{phase}",""),audio=phase==2 and cfg.RETAIN_AUDIO)
+        if phase==2:
+            p["consent2"]["protocol"]=cfg.STUDY["version"]
     return redirect(phase)
 
 @app.post("/screen")
@@ -218,7 +226,9 @@ def send(request,data,audio,mime):
         s,n=existing_turn(p,data)
         require(not audio or p["consent2"].get("audio"),"Audio storage was not enabled at consent.",403)
         assignment=p["assignment"]
-        require(assignment["version"]==cfg.STUDY["version"],"Please contact the researcher.",409)
+        require(assignment["version"]==cfg.STUDY["version"] and
+                assignment["model_id"]==cfg.MODELS.get(assignment["model"]),
+                "Please contact the researcher.",409)
         if s.get("pending"):
             s["attempts"][-1]["status"]="expired"
         attempt=dict(id=uuid.uuid4().hex,at=store.now(),turn=n,status="sending")
@@ -231,7 +241,7 @@ def send(request,data,audio,mime):
         messages=study.history(s)+[dict(role="user",content=text)]
     # Do not hold a database lock during the provider request.
     try:
-        response,actual_model=providers.generate(assignment["model"],assignment["model_id"],messages,system)
+        response,actual_model,metadata=providers.generate(assignment["model"],assignment["model_id"],messages,system)
         require(bool(response.strip()))
         if audio_path:
             audio_storage.upload(audio_path, mime, audio)
@@ -248,13 +258,13 @@ def send(request,data,audio,mime):
         s.pop("pending")
         s["attempts"][-1].update(status="ok",finished_at=store.now())
         s["turns"].append(dict(turn=n,user=text,assistant=response,model=actual_model,system=system,
-             temperature=cfg.TEMPERATURE,max_tokens=cfg.MAX_TOKENS,mode=cfg.MODE,
+             **metadata,mode=cfg.MODE,
              closing=n==cfg.MAX_TURNS,submitted_at=attempt["at"],received_at=store.now(),
              audio_saved=bool(audio_path),audio_path=audio_path,audio_mime=mime,audio_bytes=len(audio) if audio else 0,input_mode="voice" if data.get("voice")=="1" else "typed",
              transcript_edited=data.get("edited")=="1",
              timing={k:time_field(data,k) for k in ("first_action_ms","record_ms","edit_ms","elapsed_ms")}))
         if n==cfg.MAX_TURNS:
-            study.finish(p,s,"complete")
+            study.finish(p,s)
     return {"reply":response,"turn":n,"last":n==cfg.MAX_TURNS}
 
 @app.post("/api/turn")
@@ -287,14 +297,14 @@ def event(request:Request,data=Depends(checked)):
                                 at=store.now(),ms=time_field(data,"ms")))
     return {"ok":True}
 
-@app.post("/end")
-def end(request:Request,data=Depends(checked)):
+@app.post("/decline-topic")
+def decline_topic(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
-        s,n=existing_turn(p,data)
-        require(data.get("reason")==("early" if s["turns"] else "skipped"))
+        s,_=existing_turn(p,data)
         s.pop("pending",None)
-        study.finish(p,s,data["reason"])
+        s.update(status="skipped",ended_at=store.now())
+        study.make_topic(p)
     return redirect(2)
 
 @app.post("/rate")
@@ -302,6 +312,7 @@ def rate(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
         s=study.current(p,data,"rate")
+        require(s["status"]=="complete" and len(s["turns"])==cfg.MAX_TURNS)
         s.update(ratings=study.ratings(data),rated_at=store.now())
         study.make_topic(p)
     return redirect(2)

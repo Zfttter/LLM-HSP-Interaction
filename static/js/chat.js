@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const data = $('chat').dataset, demo = data.demo === '1', limit = Number(data.limit);
   const token = document.querySelector('meta[name=csrf-token]').content;
-  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop'), end = $('end');
+  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop'), decline = $('decline');
   let count = Number(data.count), pending = false, recorder, recorded, original;
   let began = Date.now(), first = null, recordingAt, duration = 0, reviewed;
   let epoch = 0, playing, utterance, audioAt;
@@ -13,13 +13,11 @@
     $('hint').hidden = count === 0;
     $('composer').hidden = count >= limit;
     $('rate').hidden = count < limit;
-    $('endBtn').textContent = count ? $('endBtn').dataset.end : $('endBtn').dataset.skip;
-    end.elements.reason.value = count ? 'early' : 'skipped';
-    end.elements.turn.value = count + 1;
+    decline.elements.turn.value = count + 1;
+    $('declineBtn').disabled = pending || count >= limit;
     send.disabled = pending || !!recorder || !box.value.trim();
     box.disabled = pending || !!recorder;
     rec.disabled = pending;
-    $('endBtn').disabled = pending;
   }
   const busy = flag => { pending = flag; sync(); };
   function body(turn, extra={}) {
@@ -127,9 +125,16 @@
     } catch(e) {status(e.message);}
     finally {busy(false);}
   };
-  end.onsubmit=e=>{
-    if (!confirm(count?'End this topic now and rate the conversation?':'Skip this topic without a rating?')) e.preventDefault();
-    else {finishAudio();recorder?.stream.getTracks().forEach(t=>t.stop());}
+  decline.onsubmit=e=>{
+    if (!confirm('Decline this topic and continue without rating it? Your payment will not change. Previously sent responses will remain saved.')) {
+      e.preventDefault();
+      return;
+    }
+    finishAudio();
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.stream.getTracks().forEach(t=>t.stop());
+    }
   };
   window.addEventListener('pagehide',()=>{finishAudio();recorder?.stream.getTracks().forEach(t=>t.stop());});
   if (demo && 'speechSynthesis' in window) speechSynthesis.getVoices();

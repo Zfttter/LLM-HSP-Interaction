@@ -7,7 +7,7 @@
 1. 点 **Start a new practice session**，阅读第一轮说明。点 **Fill example answers** 可以代填 76 个问题。示例的 D、O、E、S 均分依次为 1、2、3、4，招募总分 50。提交后到第一轮完成页。
 2. 点 **Preview the second visit**。同意第二轮说明后，进入四个独立话题。首页的 **Skip to a fictional test case** 可直接创建已完成第一轮的虚构记录。
 3. 预览可直接输入，也能用麦克风试操作。录音只返回固定的示例转写，可编辑后发送。回答为模拟文本。朗读依赖浏览器本地英语语音，部分设备只有文字。**模拟回答不能用于判断哪家模型更好或哪类话题更容易产生线索。**
-4. 聊完第五轮，点 **Rate this conversation** 评价刚才的对话。未发言可以跳过，已互动后可以提前结束并评价。最后一题即使跳过，也会进入退出页。额外共享不勾选时按拒绝记录。
+4. 聊完第五轮，点 **Rate this conversation** 评价刚才的对话。每题固定五轮。拒绝讨论时跳过该题，不评价，已提交的部分对话保留但不进入自动评分。额外共享不勾选时按拒绝记录。
 
 预览强制使用本地 SQLite、模拟模型和 DEMO 完成码，可立即进入第二轮。预览入口不适合发布。正式模式关闭模拟账户、示例填答、自动回邀和本地自动放行。
 
@@ -35,10 +35,25 @@ python preview.py
 
 若使用原 Mac 已有环境，可将下文命令的 python 换成 `../hsp-llm-platform/venv/bin/python` 进行预览管理。正式连接 PostgreSQL 另需安装 requirements.txt 中的 psycopg。测试只在隔离的临时库运行。
 
+## 第二轮模型配置（2026-12-23）
+
+`app/HSP-live-en-v1.json` 中的 `providers` 同时用于对话分配、逐轮请求、评分和导出的协议。部署时保留四个 API 密钥变量。旧的 GPT_MODEL、CLAUDE_MODEL、GEMINI_MODEL、DEEPSEEK_MODEL 不再覆盖实验配置，值冲突时启动日志会提示。不要导入旧版本的分配。
+
+| 模型 ID | 接口和生成参数 |
+|---|---|
+| gpt-6-luna | Chat Completions，reasoning_effort=none，store=false |
+| claude-haiku-5-5 | Messages，thinking.type=disabled |
+| gemini-3.5-flash-lite | Google 的 Chat Completions 兼容接口，采用厂商默认推理级别 |
+| deepseek-flash | Chat Completions，thinking.type=disabled。服务型号可能随别名更新 |
+
+四家统一使用 1200 的输出 token 上限，省略 temperature、top_p、top_k。记录中 temperature 为空表示未传参。正式记录保留请求的模型 ID、返回型号（若接口提供）、生成参数、用量和模型请求耗时。别名不保证底层权重不变。评分目录按协议版本隔离。实验材料由聊天模型以文本方式处理，语音接口单独配置。
+
+`python check_models.py` 只检查本机配置，不发请求。部署环境中 `python check_models.py --run` 会产生费用，每家使用虚构经历发出 5 次对话请求和 1 次评分请求，不读写被试数据库。检查响应、评分格式及日志，不代替音频和并发测试。启动正式回邀前须单独核对 160 人名单，以下旧版 freeze 示例仍是 200 人方案，不能用于这批回邀。
+
 ## 正式招募前
 
 1. 设置单独的环境变量。参照 `.env.example`，正式模式设 HSP_MODE 为 live。正式存储为 PostgreSQL，可用 Supabase PostgreSQL 连接串，HSP_DATABASE_URL 需要数据库连接串而非项目 REST URL 或服务密钥。使用加密连接和具有私有 schema 权限的数据库用户。启动时创建 hsp_v2.participants 和 hsp_v2.audio。旧项目不用删表或改表。正式环境需要 HTTPS，以便安全 cookie 和录音可用。启用访问日志时避免写入带 Prolific ID 的完整网址。
-2. 使用独立生成的长随机 SECRET_KEY、两个不同的 Prolific 完成码、CONSENT_VERSION、两轮 PHASE1_NOTICE 与 PHASE2_NOTICE。网页已有英文草案与内容提示。请按实际批准文本核实资格、报酬、时长、风险、支持资源、联系方式、撤回方式、数据存储期限、第三方数据使用及共享范围。前端在各轮的说明文本后追加对应通知。SUPPORT_URL 可换为经核准的支持资源。第二轮正式上线前检查各家 API 密钥和模型 ID。默认沿用旧项目四家相应型号，未经实际云端验证。
+2. 使用独立生成的长随机 SECRET_KEY、两个不同的 Prolific 完成码、CONSENT_VERSION、两轮 PHASE1_NOTICE 与 PHASE2_NOTICE。网页已有英文草案与内容提示。请按实际批准文本核实资格、报酬、时长、风险、支持资源、联系方式、撤回方式、数据存储期限、第三方数据使用及共享范围。前端在各轮的说明文本后追加对应通知。SUPPORT_URL 可换为经核准的支持资源。第二轮正式上线前检查各家 API 密钥和模型 ID。型号和参数固定在实验版本中。请先按下文验证四家 API。
 3. 正式默认 RETAIN_AUDIO=yes。正式录音发送给 OpenAI 转写，被试可以编辑转写，在线聊天模型只收到最终发送文本和本题上下文。若研究计划需要原始声音进行声学分析，在首人同意前按批准范围统一设置 RETAIN_AUDIO=yes。此时额外保留随发送提交的最后一次录音，原始文件位于私有 hsp-audio Bucket，路径与 MIME 类型和字节数记录在 turns.csv，按 sid、session_id、turn 对应。后端需要 SUPABASE_URL 与 SUPABASE_STORAGE_KEY（服务端 secret key 或 legacy service_role key），只设置于部署环境，不将密钥放进浏览器或仓库。上传失败时不保存成功对话，保留当前输入供重试。重复内容使用同一对象路径，失败尝试的路径也保留在 events.csv。旧音频表仍保留兼容原有记录。不要在收集中途改变设置。文字手动输入仍可用，导出 input_mode 区分两类发言。
 4. 两个 Prolific 项目使用同一部署域名。将下面路径接在 HTTPS 域名后，确保 Prolific 传入参与者编号。发布前用获准的测试账户核对两轮完成路径、回邀、语音服务、模型和撤回流程。第一轮的完成与第二轮回邀分开。
    - 第一轮 `/phase1?PROLIFIC_PID={{%PROLIFIC_PID%}}&SESSION_ID={{%SESSION_ID%}}`

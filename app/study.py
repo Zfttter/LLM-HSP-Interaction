@@ -71,12 +71,10 @@ def current(p, data, stage="chat"):
 def history(session):
     return [dict(role=role,content=t[role]) for t in session["turns"] for role in ("user","assistant")]
 
-def finish(p,s,reason):
-    s.update(status=reason,ended_at=now())
-    if s["turns"]:
-        p["stage"]="rate"
-    else:
-        make_topic(p)
+def finish(p,s):
+    require(len(s["turns"])==cfg.MAX_TURNS)
+    s.update(status="complete",ended_at=now())
+    p["stage"]="rate"
 
 def ratings(form):
     return {key:number(form,key,7) for key in RATINGS}

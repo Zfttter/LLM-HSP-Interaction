@@ -1,12 +1,28 @@
 {
-  "version": "HSP-live-en-v1.0",
+  "version": "HSP-live-en-v1.2-fixed5-20261223",
+  "providers": {
+    "GPT": {
+      "id": "gpt-6-luna",
+      "parameters": {"max_completion_tokens": 1200, "reasoning_effort": "none", "store": false}
+    },
+    "Claude": {
+      "id": "claude-haiku-5-5",
+      "parameters": {"max_tokens": 1200, "thinking": {"type": "disabled"}}
+    },
+    "Gemini": {
+      "id": "gemini-3.5-flash-lite",
+      "parameters": {"max_tokens": 1200}
+    },
+    "DeepSeek": {
+      "id": "deepseek-flash",
+      "parameters": {"max_tokens": 1200, "thinking": {"type": "disabled"}}
+    }
+  },
   "max_participant_turns_per_topic": 5,
   "ui": {
-    "introduction_once": "You'll have four separate conversations with an AI. Each one starts with a topic card. You'll speak first and can take up to five turns per topic. After each conversation, you'll rate that interaction.\n\nChoose an everyday experience you're comfortable sharing. It can be something small. Try to choose a different experience for each topic. Leave out names and other identifying details.\n\nYou can skip any topic or end a conversation early without penalty.",
+    "introduction_once": "You'll have four separate conversations with an AI. You'll speak first. For each topic, send five messages, one at a time. The AI will reply after each message. After the fifth reply, rate the conversation.\n\nChoose a different everyday experience for each topic if you can. Small events are fine. Leave out names and identifying details. You can continue your story even when the AI does not ask a question.\n\nIf you prefer not to discuss a topic, you can decline it at any time without losing payment. You will move on without rating it.",
     "between_turns_hint": "You can reply to the AI or continue your story, even if the AI hasn't asked a question.",
     "stop_audio_label": "Stop audio",
-    "skip_topic_label": "Skip topic",
-    "end_topic_label": "End this conversation",
     "topic_cards": {
       "busy_setting": "A busy place\n\nThink of a recent moment in a busy place when several things were happening around you at once. What was that moment like for you?\n\nIf you'd like, share a detail that stood out to you at the time.",
       "social_evaluation": "A conversation\n\nThink of a recent conversation when you felt uneasy about how you were coming across to the other person. What was that moment like for you?\n\nIf you'd like, share a detail that stood out to you at the time.",

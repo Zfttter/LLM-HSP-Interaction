@@ -1,6 +1,7 @@
 """Only final sent messages and the current card reach the live model."""
 import httpx
 import os
+from time import perf_counter
 from app import config as cfg
 
 KEYS = {"GPT":"OPENAI_API_KEY","Claude":"ANTHROPIC_API_KEY",
@@ -15,9 +16,12 @@ def key(provider):
     return os.environ[KEYS[provider]]
 
 def generate(provider, model_id, messages, system, *, scoring=False):
+    spec = cfg.STUDY["providers"][provider]
+    if model_id != spec["id"]:
+        raise ValueError("Model ID does not match this study version.")
     if cfg.PREVIEW:
         if scoring:
-            return '{"D":2,"O":2,"E":2,"S":2}', "simulated"
+            return '{"D":2,"O":2,"E":2,"S":2}', "simulated", {}
         n=(len(messages)+1)//2
         return [
             "Thank you for sharing that. What else comes to mind about that moment?",
@@ -25,23 +29,42 @@ def generate(provider, model_id, messages, system, *, scoring=False):
             "Was there anything else that felt important to you?",
             "Thank you for taking the time to tell me about it.",
             "Thank you for sharing your experience with me. We'll finish here."
-        ][n-1], "simulated"
-    args=dict(model=model_id,temperature=cfg.TEMPERATURE,max_tokens=cfg.MAX_TOKENS)
+        ][n-1], "simulated", {}
+    params = spec["parameters"]
+    args = dict(model=model_id, **params)
+    started = perf_counter()
     if provider=="Claude":
         r=httpx.post("https://api.anthropic.com/v1/messages",timeout=45,
           headers={"x-api-key":key(provider),"anthropic-version":"2023-06-01"},
           json=dict(args,system=system,messages=messages))
         data=r.raise_for_status().json()
+        reason = data.get("stop_reason")
+        if reason not in ("end_turn", "stop_sequence"):
+            raise ValueError("Claude did not complete the reply.")
         text="".join(block["text"] for block in data["content"] if block.get("type")=="text")
     else:
         r=httpx.post(BASE[provider]+"/chat/completions",timeout=45,
           headers={"Authorization":"Bearer "+key(provider)},
           json=dict(args,messages=[dict(role="system",content=system)]+messages))
         data=r.raise_for_status().json()
-        text=data["choices"][0]["message"]["content"]
-    if not text or not text.strip():
+        choice = data["choices"][0]
+        reason = choice.get("finish_reason")
+        if reason != "stop":
+            raise ValueError("Provider did not complete the reply.")
+        text=choice["message"]["content"]
+    if not isinstance(text, str) or not text.strip():
         raise ValueError("Empty model reply")
-    return text.strip(), data.get("model",model_id)
+    # Never log message bodies, thinking blocks, credentials or HTTP headers.
+    usage = data.get("usage") or {}
+    metadata = dict(
+        requested_model=model_id, generation_params=params,
+        temperature=params.get("temperature"),
+        max_tokens=params.get("max_completion_tokens", params.get("max_tokens")),
+        finish_reason=reason, provider_ms=round((perf_counter()-started)*1000),
+        input_tokens=usage.get("input_tokens",usage.get("prompt_tokens")),
+        output_tokens=usage.get("output_tokens",usage.get("completion_tokens")),
+    )
+    return text.strip(), data.get("model"), metadata
 
 def transcribe(audio,mime):
     if cfg.PREVIEW:

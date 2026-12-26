@@ -1,6 +1,7 @@
 """Settings and the one shared prompt source. Preview never calls a provider."""
 import os
 import json
+import logging
 import secrets
 from pathlib import Path
 from dotenv import load_dotenv
@@ -32,13 +33,13 @@ UI = STUDY["ui"]
 CARDS = UI["topic_cards"]
 ORDERS = STUDY["topic_orders"]
 MAX_TURNS = STUDY["max_participant_turns_per_topic"]
-MODELS = {
-    "GPT": os.getenv("GPT_MODEL", "gpt-4o"),
-    "Claude": os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6"),
-    "Gemini": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-    "DeepSeek": os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
-}
-TEMPERATURE, MAX_TOKENS = 0.7, 1200
+# One versioned source for assignments, chat, batch scoring and the exported protocol.
+MODELS = {name: spec["id"] for name, spec in STUDY["providers"].items()}
+for provider, model_id in MODELS.items():
+    var = provider.upper() + "_MODEL"
+    if os.getenv(var) and os.getenv(var) != model_id:
+        logging.getLogger(__name__).warning(
+            "Ignoring legacy %s. Study %s specifies %s.", var, STUDY["version"], model_id)
 CODES = {i: "DEMO-" + str(i) if PREVIEW else os.getenv(f"PHASE{i}_CODE", "") for i in (1,2)}
 TERMS = {i: os.getenv(f"PHASE{i}_NOTICE", "") for i in (1,2)}
 CONSENT_VERSION = "preview" if PREVIEW else os.getenv("CONSENT_VERSION", "")

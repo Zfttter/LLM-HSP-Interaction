@@ -12,6 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
 tmp=tempfile.TemporaryDirectory()
+unittest.addModuleCleanup(tmp.cleanup)
 os.environ["HSP_MODE"]="preview"
 os.environ["HSP_PREVIEW_DIR"]=tmp.name
 from app import config as cfg, study, store, providers
@@ -19,6 +20,7 @@ from app.instruments import RATINGS
 from main import app
 import manage
 import score
+import check_models
 
 def answers():
     return dict(**{f"does_{i}":4-(i-1)%4 for i in range(1,21)},
@@ -45,7 +47,9 @@ class StudyTests(unittest.TestCase):
     def begin(self):
         self.assertIn("About you",self.post("/consent/1",consent="yes").text)
         self.assertIn("DEMO-1",self.post("/screen",**answers()).text)
-        self.assertIn("Conversations with AI",self.c.get("/phase2").text)
+        notice=self.c.get("/phase2").text
+        for phrase in ("Conversations with AI","five messages","US $8","return your submission"):
+            self.assertIn(phrase,notice)
         self.assertIn("You'll speak first",self.post("/consent/2",consent="yes").text.replace("&#39;","'"))
         return self.post("/start")
 
@@ -79,6 +83,7 @@ class StudyTests(unittest.TestCase):
                     self.assertEqual(self.post("/api/turn",**sent).status_code,409)
                     refreshed=self.c.get("/phase2").text
                     if turn<5:
+                        self.assertEqual(self.post("/rate",session_id=sid,**dict.fromkeys(RATINGS,5)).status_code,409)
                         self.assertIn(sent["message"],refreshed)
                 self.assertIn("How did that feel",refreshed)
                 self.assertNotIn("mbti",refreshed.lower())
@@ -121,9 +126,12 @@ class StudyTests(unittest.TestCase):
         self.c.get("/phase1")
         self.assertEqual(self.post("/screen",**answers()).status_code,409)
 
-    def test_skip_early_retry_audio(self):
+    def test_decline_retry_audio(self):
         r=self.begin()
         sid=value(r,"session_id")
+        self.assertNotIn('id="endBtn"',r.text)
+        self.assertIn('id="stop"',r.text)
+        self.assertEqual(self.post("/end",session_id=sid,turn=1,reason="skipped").status_code,404)
         data=dict(session_id=sid,turn=1)
         result=self.c.post("/api/transcribe",data=dict(self.data,**data),
                            files={"audio":("clip.webm",b"synthetic","audio/webm")})
@@ -132,15 +140,19 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(self.post("/api/turn",message="not sent",**data).status_code,503)
         self.post("/api/turn",message="final edited text",voice="1",edited="1",**data)
         self.post("/api/event",kind="audio_stopped",ms=400,**data)
-        r=self.post("/end",turn=2,session_id=sid,reason="early")
-        self.assertIn("How did that feel",r.text)
-        r=self.post("/rate",session_id=sid,**dict.fromkeys(RATINGS,3))
+        self.assertEqual(self.post("/end",turn=2,session_id=sid,reason="early").status_code,404)
+        self.assertEqual(self.post("/rate",session_id=sid,**dict.fromkeys(RATINGS,3)).status_code,409)
+        self.assertEqual(self.post("/exit").status_code,409)
+        r=self.post("/decline-topic",turn=2,session_id=sid)
+        self.assertEqual(self.post("/decline-topic",turn=2,session_id=sid).status_code,409)
         for _ in range(3):
             self.assertNotIn("final edited text",r.text)
-            r=self.post("/end",session_id=value(r,"session_id"),turn=1,reason="skipped")
+            r=self.post("/decline-topic",session_id=value(r,"session_id"),turn=1)
         self.assertIn("Final reflections",r.text)
-        self.post("/exit",sharing="no")
+        self.assertIn("DEMO-2",self.post("/exit",sharing="no").text)
         p=store.get(self.pid)
+        self.assertEqual(list(score.jobs(p)),[])
+        self.assertTrue(all(s["status"]=="skipped" and "ratings" not in s for s in p["sessions"]))
         first=p["sessions"][0]
         self.assertEqual([a["status"] for a in first["attempts"]],["failed","ok"])
         self.assertEqual(first["events"][0]["ms"],400)
@@ -200,12 +212,17 @@ class StudyTests(unittest.TestCase):
         self.assertTrue((out/"screening.csv").exists())
 
     def test_provider_adapters(self):
+        self.assertEqual(cfg.MODELS, {
+            "GPT":"gpt-6-luna","Claude":"claude-haiku-5-5",
+            "Gemini":"gemini-3.5-flash-lite","DeepSeek":"deepseek-flash",
+        })
         class Reply:
             def raise_for_status(self):
                 return self
             def json(self):
                 return {"content":[{"type":"text","text":"ok"}],"model":"mock",
-                        "choices":[{"message":{"content":"ok"}}]}
+                        "stop_reason":"end_turn", "usage":{"prompt_tokens":45,"completion_tokens":9},
+                        "choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}
         msgs=[{"role":"user","content":"invented"}]
         with patch.object(cfg,"PREVIEW",False),patch.object(providers,"key",return_value="fictional"), \
              patch.object(providers.httpx,"post",return_value=Reply()) as request:
@@ -213,14 +230,79 @@ class StudyTests(unittest.TestCase):
                 for topic in cfg.CARDS:
                     for n in range(1,6):
                         prompt=cfg.system_prompt(topic,n)
-                        providers.generate(provider,model,msgs,prompt)
+                        reply,returned,meta=providers.generate(provider,model,msgs,prompt)
+                        self.assertEqual((reply,returned,meta["requested_model"]),("ok","mock",model))
+                        self.assertEqual((meta["input_tokens"],meta["output_tokens"]),(45,9))
+                        self.assertIsNone(meta["temperature"])
                         outbound=request.call_args.kwargs["json"]
+                        self.assertEqual(outbound["model"],model)
+                        self.assertFalse({"temperature","top_p","top_k"} & outbound.keys())
+                        if provider=="GPT":
+                            self.assertNotIn("max_tokens",outbound)
+                            self.assertEqual(outbound["max_completion_tokens"],1200)
+                            self.assertEqual(outbound["reasoning_effort"],"none")
+                            self.assertIs(outbound["store"],False)
+                        else:
+                            self.assertEqual(outbound["max_tokens"],1200)
+                        if provider in ("Claude","DeepSeek"):
+                            self.assertEqual(outbound["thinking"],{"type":"disabled"})
+                        else:
+                            self.assertNotIn("thinking",outbound)
                         if provider=="Claude":
                             self.assertEqual(outbound["system"],prompt)
                             self.assertEqual(outbound["messages"],msgs)
                         else:
                             self.assertEqual(outbound["messages"],[{"role":"system","content":prompt}]+msgs)
             self.assertEqual(request.call_count,80)
+
+    def test_reject_truncated_replies_and_stale_assignments(self):
+        with patch.object(cfg,"PREVIEW",False),patch.object(providers,"key",return_value="fictional"), \
+             patch.object(providers.httpx,"post") as post:
+            post.return_value.raise_for_status.return_value.json.return_value={
+                "content":[{"type":"text","text":"partial"}],"stop_reason":"max_tokens",
+                "choices":[{"message":{"content":"partial"},"finish_reason":"length"}]}
+            for provider,model in cfg.MODELS.items():
+                with self.assertRaises(ValueError):
+                    providers.generate(provider,"old-id",[],"test")
+                with self.assertRaises(ValueError):
+                    providers.generate(provider,model,[],"test")
+            self.assertEqual(post.call_count,4)
+
+    def test_provider_metadata_saved_without_message_leak(self):
+        sid=value(self.begin(),"session_id")
+        data={"model":"test-version","choices":[{"message":{"content":"Fiction."},"finish_reason":"stop"}],
+              "stop_reason":"end_turn","content":[{"type":"text","text":"Fiction."}],
+              "usage":{"input_tokens":42,"output_tokens":12},"private":"not-for-storage"}
+        with patch.object(providers,"key",return_value="mock"),patch.object(providers.httpx,"post") as post:
+            post.return_value.raise_for_status.return_value.json.return_value=data
+            p=store.get(self.pid)
+            with patch.object(cfg,"PREVIEW",False):
+                reply,model,meta=providers.generate(p["assignment"]["model"],p["assignment"]["model_id"],
+                                                   [{"role":"user","content":"example"}],"test")
+        with patch.object(providers,"generate",return_value=(reply,model,meta)):
+            self.assertEqual(self.post("/api/turn",session_id=sid,turn=1,message="example").status_code,200)
+        t=store.get(self.pid)["sessions"][0]["turns"][0]
+        self.assertEqual(t["model"],"test-version")
+        self.assertEqual(t["requested_model"],p["assignment"]["model_id"])
+        self.assertEqual((t["input_tokens"],t["output_tokens"]),(42,12))
+        self.assertNotIn("not-for-storage",json.dumps(t))
+
+    def test_preflight_uses_configured_models_with_fictional_data(self):
+        def fake(provider, model, history, system, *, scoring=False):
+            self.assertEqual(model,cfg.MODELS[provider])
+            self.assertNotIn(self.pid,json.dumps(history))
+            if scoring:
+                self.assertEqual(len(json.loads(history[0]["content"])[0]),5)
+                return '{"D":2,"O":2,"E":2,"S":2}',model,{"provider_ms":50}
+            return "That sounds interesting.",model,{"provider_ms":50}
+        with patch.object(providers,"generate",side_effect=fake) as request, \
+             patch("builtins.print"),patch("sys.argv",["check_models.py"]):
+            self.assertEqual(check_models.main(),0)
+            request.assert_not_called()
+            with patch.object(cfg,"PREVIEW",False),patch.object(providers,"key_configured",return_value=True), \
+                 patch("sys.argv",["check_models.py","--run"]):
+                self.assertEqual(check_models.main(),0)
+            self.assertEqual(request.call_count,24)
 
     def test_screen_numbers_and_invitation(self):
         page = self.post("/consent/1", consent="yes").text

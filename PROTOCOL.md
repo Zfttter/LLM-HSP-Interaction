@@ -1,4 +1,4 @@
-# HSP × LLM　｜　英文对话材料 v1.0
+# HSP × LLM　｜　英文对话材料 v1.1
 
 **用途**　第二轮英文实时对话。供四个模型共用。下列英文块可直接复制。中文标题、研究编号和操作说明只给研究者看。后台人格评分另开请求。
 
@@ -34,11 +34,11 @@ This is your last reply on this topic. Respond briefly to what the person just s
 四段之前显示一次。以下文字假设已实现无惩罚跳过和提前结束，并已另外完成知情同意及内容提示。
 
 ```text
-You'll have four separate conversations with an AI. Each one starts with a topic card. You'll speak first and can take up to five turns per topic. After each conversation, you'll rate that interaction.
+You'll have four separate conversations with an AI. You'll speak first. For each topic, send five messages, one at a time. The AI will reply after each message. After the fifth reply, rate the conversation.
 
-Choose an everyday experience you're comfortable sharing. It can be something small. Try to choose a different experience for each topic. Leave out names and other identifying details.
+Choose a different everyday experience for each topic if you can. Small events are fine. Leave out names and identifying details. You can continue your story even when the AI does not ask a question.
 
-You can skip any topic or end a conversation early without penalty.
+If you prefer not to discuss a topic, you can decline it at any time without losing payment. You will move on without rating it.
 ```
 
 ### 第 1 至 4 次 AI 回复后，输入框旁显示同一句辅助说明
@@ -47,7 +47,7 @@ You can skip any topic or end a conversation early without penalty.
 You can reply to the AI or continue your story, even if the AI hasn't asked a question.
 ```
 
-按钮文案为 `Stop audio`、`Skip topic` 和 `End this conversation`。停止朗读仅停止声音，屏幕文字保留。
+按钮文案为 `Stop audio` 和 `I prefer not to discuss this topic`。停止朗读仅停止声音，屏幕文字保留。
 
 ## 03　每次只展示一张英文话题卡
 
@@ -108,7 +108,7 @@ If you'd like, share a detail that stood out to you at the time.
 
 以下是一份完整的互动流程。
 
-**一次说明 → 一张卡 → 被试先说 → 最多五个来回 → 立即评价 → 休息或下一张。**
+**一次说明 → 一张卡 → 被试先说 → 五个来回 → 立即评价 → 休息或下一张。**
 
 | 时间 | 平台做什么 | 研究用途 |
 |---|---|---|
@@ -116,7 +116,7 @@ If you'd like, share a detail that stood out to you at the time.
 | 每题开始 | 为同一位参与者用同一在线模型，清空对话上下文。只显示当前英文卡片，AI 不先示范。 | 首次叙述尚未受本题 AI 回复影响。先前话题的体验仍可能有影响。 |
 | 被试发言 1 到 4 后 | 每次发送同一份基础系统提示词和本题截至当下的真实消息。模型决定是否提问、如何回应。输入框旁一直提供相同提示。 | 观察自然发生的追问、情感回应、观点认同和风格变化。辅助提示只在界面显示。 |
 | 被试发言 5 后 | 同一提示词加收尾指令。显示完整文字，允许停止朗读，随后立即评价本段。 | 收尾会影响体验。保留在评价所对应的对话中，排除在普通轮策略频率之外。 |
-| 提前结束 | 区分跳过、正常提前结束、技术失败和安全处理。尊重停止意愿，不补问、不凑轮数。 | 跳过整题不生成该题互动评价。已实际互动的记录是否评价按预先统一的方案执行。 |
+| 提前结束 | 拒绝讨论可在话题前或中途选择，统一标记 skipped。尊重停止意愿，不补问、不凑轮数。 | 只有完整五轮进入评价和自动推断。拒绝讨论不影响报酬，已发送的部分对话保留。 |
 
 每名被试随机分配一个在线模型，四段都用它。建议都显示为 AI，统一声音、界面、按钮及等待提示。对话记录中分别保存题号、位置、消息角色、最终发出的转写、实际呈现的回复、收尾标记、各段评价和停止原因。提示词及模型版本另存。只在获准的范围内处理数据。
 
@@ -153,7 +153,7 @@ def render_system(config, topic_id, turn):
 
 ## 05　设计依据和解释边界
 
-**这是一套为本研究编写的英文材料。** 论文支持构念划分或提供相关实验结果。五轮上限、具体英文措辞与界面做法是本研究的设计选择，尚需试跑。
+**这是一套为本研究编写的英文材料。** 论文支持构念划分或提供相关实验结果。固定五轮、具体英文措辞与界面做法是本研究的设计选择，尚需试跑。
 
 ### 系统提示词逐段说明
 
@@ -194,11 +194,11 @@ A 允许中性或正面体验，B、C、D 明确涉及不适。若话题之间�
 
 ### 为什么先试五轮
 
-每题最多五次被试发言，最后一次用于收尾，留下四次普通 AI 回复。若改成三次发言且仍收尾，普通回复只剩两次。单题完整时，追问率的最小变化从 25 个百分点变成 50 个百分点。更多机会不保证独立性、统计功效或更好的体验。后段回答变短值得检查，网页问卷也观察到位置效应，见 [Galesic 与 Bosnjak，2009](https://doi.org/10.1093/poq/nfp031)。这些证据没有确定本研究的最佳轮数。
+每题标准流程为五次被试发言，最后一次用于收尾，留下四次普通 AI 回复。若改成三次发言且仍收尾，普通回复只剩两次。单题完整时，追问率的最小变化从 25 个百分点变成 50 个百分点。更多机会不保证独立性、统计功效或更好的体验。后段回答变短值得检查，网页问卷也观察到位置效应，见 [Galesic 与 Bosnjak，2009](https://doi.org/10.1093/poq/nfp031)。这些证据没有确定本研究的最佳轮数。
 
 ### 低成本试跑与修改顺序
 
-1. **先用虚构输入走每条接口。** 覆盖第一次简单说 “It was fine.”、主动拒谈、正常详述、最后一句仍有实质内容、点击结束、语音停止和请求重试。确认只有本题文本进入模型，技术重试没有增加发言次数，跳过生效，收尾不索取下一次发言。确认实际发送的提示词里没有另一个旧模板。接口串题、无法跳过、漏记消息或错误扣款应先修复。
+1. **先用虚构输入走每条接口。** 覆盖第一次简单说 “It was fine.”、主动拒谈、正常详述、最后一句仍有实质内容、拒绝讨论、语音停止和请求重试。确认只有本题文本进入模型，技术重试没有增加发言次数，跳过生效，收尾不索取下一次发言。确认实际发送的提示词里没有另一个旧模板。接口串题、无法跳过、漏记消息或错误扣款应先修复。
 2. **若当前只试这一个版本，可先覆盖 16 个名额。** 四个在线模型各配四种话题顺序，每种组合一人。这只是覆盖流程的例子，不必再叠加一个独立的长短版试跑。核查同意与审批范围。不要凭这批人的预测误差、显著性或模型名次筛选话题。
 3. **把后半段疲劳分成两个问题。** 每题逐轮标记有无新增的具体事件、观察、感受或想法。简短但有新内容照样算。比较同一话题被排在前后时的第一句，再看每题第 4、5 次发言各自多带来多少新内容。一起查看耗时、停止朗读、跳过、只剩礼貌回应的比例。后段减少可能也来自事件难回想或 AI 已经告别。
 4. **按失败位置修改。** 若第 5 次常常只剩道谢，先试四次发言，并将收尾移到第 4 次。若到第 3、4 个话题时首句就明显变薄，先检查总时长、题目顺序、休息和重复经历，再考虑减少每人话题数。若所有位置上的某一题都难讲，先改那张卡。若只有 S 线索稀少，先报告可观察性，避免看过主要结果后临时加感官例子。
