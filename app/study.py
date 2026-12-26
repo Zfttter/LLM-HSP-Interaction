@@ -56,15 +56,23 @@ def ready(p):
     return bool(p and p.get("screen_time") and eligible(p) and p.get("invited")
                 and now()>=p["screen_time"]+cfg.WAIT_HOURS*3600)
 
-def make_topic(p):
+def topic_cue(topic, position, location=None):
+    # Only protocol text is interpolated. No message or arbitrary client string reaches TTS.
+    return cfg.UI["warmup_reply" if position==1 else "next_greeting"].format(
+        name=cfg.UI["names"][position-1],
+        topic=cfg.CARDS[topic].split("\n",1)[0],
+        location=cfg.UI["card_locations"].get(location,"") if isinstance(location,str) else "")
+
+def make_topic(p,location=None):
     idx=len(p["sessions"])
     if idx == len(cfg.ORDERS):
         p["stage"]="exit"
         return
     p["stage"]="chat"
     name=cfg.UI["names"][idx]
-    greeting=cfg.UI["first_greeting" if idx==0 else "next_greeting"].format(name=name)
-    p["sessions"].append(dict(id=uuid.uuid4().hex,position=idx+1,topic=p["assignment"]["topics"][idx],
+    topic=p["assignment"]["topics"][idx]
+    greeting=cfg.UI["first_greeting"].format(name=name) if idx==0 else topic_cue(topic,idx+1,location)
+    p["sessions"].append(dict(id=uuid.uuid4().hex,position=idx+1,topic=topic,
                               name=name,greeting=greeting,voice=cfg.UI["voices"][0],
                               started_at=now(),turns=[],attempts=[],events=[],status="active"))
 

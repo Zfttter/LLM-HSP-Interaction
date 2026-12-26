@@ -120,7 +120,16 @@
     msg.append(bubble,meta);log.lastElementChild.append(msg);
     log.scrollTop=log.scrollHeight;
   }
-  $('readyBtn').onclick=()=>{gate.hidden=true;play('greeting');};
+  function showTopicCard() {
+    if ($('chat').classList.contains('sidebar-collapsed')) $('sidebarToggleBtn').click();
+    if ($('topicBox').classList.contains('collapsed')) $('topicCollapseBtn').click();
+    $('topicBody').scrollTop=0;
+  }
+  $('readyBtn').onclick=()=>{
+    gate.hidden=true;
+    if (!warming) showTopicCard();
+    play('greeting');
+  };
   $('rerecord').onclick=()=>rec.click();
   $('rate').onclick=()=>finishAudio();
   stop.onclick=()=>finishAudio();
@@ -199,11 +208,13 @@
       metrics.edit_char_distance=editDistance(original.trim(),text);
     }
     const fd=body(nextTurn(),{message:text,voice:recorded?'1':'0',edited:recorded && text!==original.trim()?'1':'0'});
+    if (warming) fd.set('card_location',topicCardLocation());
     for(const [key,val] of Object.entries(metrics)) if(val!=null) fd.append(key,val);
     if(data.saveNotes==='1') fd.append('draft_final_text',notes.value);
     if (recorded && data.retain==='1') fd.append('audio',recorded);
     try {
       const res=await api('turn',fd);
+      if (warming) showTopicCard();
       append('user',text); append('assistant',res.reply);
       count=res.turn;warming=false;box.value='';recorded=original=null;metrics=reset();
       status('');sync();play();

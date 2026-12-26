@@ -1,4 +1,4 @@
-# HSP × LLM　｜　英文对话材料 v1.5
+# HSP × LLM　｜　英文对话材料 v1.6
 
 > 2026-12-26 更新。当前版本以 app/HSP-live-en-v1.json 和下述内容为准。下文早期方案仅留作设计记录。
 >
@@ -50,9 +50,11 @@ You’ll have four conversations with the same AI. Start with a short warm-up. F
 
 ```text
 Hi there, I’m {name}. I’m really glad you’re here. Before we dive in, could you tell me one thing you enjoy doing?
-Thanks for getting us started. When you’re ready, tell me about your experience with the first topic.
-Hi, I’m {name}. Whenever you’re ready, tell me about a moment that comes to mind for this topic.
+Thanks for sharing. Please read the “{topic}” card{location}. When you’re ready, tell me about your experience.
+Hi, I’m {name}. Please read the “{topic}” card{location}. When you’re ready, tell me about your experience.
 ```
+
+{topic} 使用分配给当前会话的题卡标题。{location} 在宽屏为 “ on the left”，窄屏为 “ above the chat”。位置未知时只指明标题。屏幕文字与音频使用同一句，第一题的提示在热身结束后出现。
 
 停止朗读时文字保留。按 Esc 并确认可略过敏感任务。
 

@@ -1,3 +1,12 @@
+// Match sage-study.css. Send only a fixed placement label, never screen dimensions.
+function topicCardLocation() {
+  return matchMedia('(max-width: 760px)').matches ? 'above' : 'left';
+}
+document.addEventListener('formdata', event => {
+  if (['/rate','/decline-topic'].includes(event.target.getAttribute('action'))) {
+    event.formData.set('card_location',topicCardLocation());
+  }
+});
 const form = document.querySelector('form[data-survey]');
 if (form) {
   const rating = document.getElementById('rating_ms');

@@ -74,12 +74,18 @@ uvicorn.run(main.app,port=int(sys.argv[1]),log_level='error',access_log=False)
                     p.click('#readyBtn')
                     p.wait_for_selector('#record')
                     if not j:
+                        p.click('#topicCollapseBtn')
+                        p.click('#sidebarToggleBtn')
                         p.click('#record')
                         p.wait_for_selector('text=Click to stop')
                         p.wait_for_timeout(360)
                         p.click('#record')
                         p.click('#send:enabled')
                         p.wait_for_selector('text=Your turn 1 of 5')
+                    assert p.locator('#topicBody').is_visible()
+                    card=p.locator('.sage-topic-header strong').inner_text()
+                    cue=p.locator('#log .ai-message .msg-bubble').last.inner_text()
+                    assert '“'+card+'” card on the left' in cue, cue
                     p.fill('#scratchpad','NEVER_TRANSMIT_12')
                     p.fill('#scratchpad','NEVER_TRANSMIT')
                     for n in range(1,6):

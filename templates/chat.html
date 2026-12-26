@@ -65,7 +65,7 @@
     <div id="countdownGate" class="countdown-gate" {% if s.turns or s.warmup %}hidden{% endif %}>
       <div class="countdown-content">
         <p class="countdown-instruction">🎧 Before we begin…</p>
-        <p class="countdown-sub">Find a quiet space, put on headphones and read the topic. Use the scratchpad if you like.</p>
+        <p class="countdown-sub">{% if warmup %}Find a quiet space and put on headphones. We’ll start with a warm-up.{% else %}Your next topic is <strong>{{ topic_name }}</strong>.{% endif %}</p>
         <p class="muted">Personal experience · Possible mild to moderate distress</p>
         <button id="readyBtn" class="sage-ready-btn">I’m ready</button>
       </div>
@@ -152,5 +152,5 @@
   <input type="hidden" name="csrf" value="{{csrf}}">
 </form>
 <script src="/static/js/behavior.js?v=2"></script>
-<script src="/static/js/chat.js?v=nova15"></script>
+<script src="/static/js/chat.js?v=topic16"></script>
 {% endblock %}

@@ -96,6 +96,28 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(self.post("/decline-topic",turn=0,session_id=sid).status_code,200)
         self.assertEqual(store.get(self.pid)["sessions"][1]["voice"],"nova")
 
+    def test_cues_follow_topic_and_layout_in_text_and_speech(self):
+        from main import fixed_speech
+        fixed_speech.cache_clear()
+        self.addCleanup(fixed_speech.cache_clear)
+        with patch.object(providers,"speak",side_effect=lambda msg,voice: msg.encode()):
+            for layout, phrase in (("left"," on the left"),("above"," above the chat"),("invalid","")):
+                for order in cfg.ORDERS:
+                    p={"sessions":[],"assignment":{"topics":order}}
+                    for index,topic in enumerate(order):
+                        study.make_topic(p,layout)
+                        s=p["sessions"][-1]
+                        if index==0:
+                            self.assertIn("one thing you enjoy",s["greeting"])
+                            cue=study.topic_cue(topic,1,layout)
+                        else:
+                            cue=s["greeting"]
+                            self.assertIn(cfg.UI["names"][index],cue)
+                        title=cfg.CARDS[topic].split("\n")[0]
+                        self.assertIn(f"Please read the “{title}” card{phrase}.",cue)
+                        self.assertNotIn("invalid",cue)
+                        self.assertEqual(fixed_speech("nova",cue).decode(),cue)
+
     def test_full(self):
         r=self.begin()
         assigned=store.get(self.pid)["assignment"]

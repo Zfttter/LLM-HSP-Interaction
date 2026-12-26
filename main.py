@@ -189,7 +189,7 @@ def start(request:Request,data=Depends(checked)):
         owner(request,p,2)
         require(p.get("stage")=="intro")
         p["voice"]=providers.TTS_VOICE
-        study.make_topic(p)
+        study.make_topic(p, data.get("card_location"))
     return redirect(2)
 
 def needs_warmup(s):
@@ -247,7 +247,10 @@ def send(request,data,audio,mime):
         if cfg.ALLOW_NOTE_TEXT and p["consent2"].get("notes") and isinstance(note,str):
             metrics["draft_final_text"]=note[:4000]
         assignment=p["assignment"]
-        require(assignment["version"]==cfg.STUDY["version"] and
+        # An already-started internal rehearsal may finish across the wording-only update.
+        rehearsal=bool(p.get("technical_test") and p["consent2"].get("protocol")==assignment["version"]
+                       and assignment["version"]=="HSP-live-en-v1.5-nova-20261226")
+        require((assignment["version"]==cfg.STUDY["version"] or rehearsal) and
                 assignment["model_id"]==cfg.MODELS.get(assignment["model"]),
                 "Please contact the researcher.",409)
         if s.get("pending"):
@@ -265,7 +268,8 @@ def send(request,data,audio,mime):
         if n:
             response,actual_model,metadata=providers.generate(assignment["model"],assignment["model_id"],messages,system)
         else:
-            response,actual_model,metadata=cfg.UI["warmup_reply"],"scripted",{}
+            response=study.topic_cue(s["topic"],s["position"],data.get("card_location"))
+            actual_model,metadata="scripted",{}
         require(bool(response.strip()))
         if audio_path:
             audio_storage.upload(audio_path, mime, audio)
@@ -307,11 +311,10 @@ async def turn(request:Request,data=Depends(checked)):
         audio,mime=await read_audio(data.get("audio"))
     return await run_in_threadpool(send,request,data,audio,mime)
 
-@lru_cache(maxsize=24)
-def fixed_speech(voice,kind):
-    # Only finite, predefined prompts can enter the cache.
-    text=cfg.UI[kind] if isinstance(kind,str) else cfg.UI["first_greeting" if kind==0 else "next_greeting"].format(name=cfg.UI["names"][kind])
-    return providers.speak(text,voice)
+@lru_cache(maxsize=52)
+def fixed_speech(voice,script):
+    # Key by the exact displayed script. Topic order and card layout can both vary.
+    return providers.speak(script,voice)
 
 @app.post("/api/speech")
 def speech(request:Request,data=Depends(checked)):
@@ -325,19 +328,22 @@ def speech(request:Request,data=Depends(checked)):
     require(turn_index(data)==len(s["turns"]))
     if kind=="greeting":
         require(not s["turns"] and not s.get("warmup"))
-        tag=s["position"]-1
+        script=s["greeting"]
     elif not s["turns"]:
         require(s.get("warmup"))
-        tag="warmup_reply"
+        script=s["warmup"]["assistant"]
     else:
-        tag=None
+        script=None
     try:
         if cfg.PREVIEW:
             # Only pre-rendered, fixed study text. Never call paid services in a preview.
-            key=tag if tag is not None else "reply-"+str(len(s["turns"]))
+            key="reply-"+str(len(s["turns"]))
+            if script:
+                from hashlib import sha256
+                key="0" if kind=="greeting" and s["position"]==1 else sha256(script.encode()).hexdigest()
             clip=(cfg.LOCAL/"voice-samples"/f"{voice}-{key}.mp3").read_bytes()
         else:
-            clip=fixed_speech(voice,tag) if tag is not None else providers.speak(s["turns"][-1]["assistant"],voice)
+            clip=fixed_speech(voice,script) if script is not None else providers.speak(s["turns"][-1]["assistant"],voice)
         return Response(clip,media_type="audio/mpeg")
     except Exception:
         raise HTTPException(503,"Audio is unavailable. The text is still visible.")
@@ -363,7 +369,7 @@ def decline_topic(request:Request,data=Depends(checked)):
         s,_=existing_turn(p,data)
         s.pop("pending",None)
         s.update(status="skipped",ended_at=store.now())
-        study.make_topic(p)
+        study.make_topic(p, data.get("card_location"))
     return redirect(2)
 
 @app.post("/rate")
@@ -373,7 +379,7 @@ def rate(request:Request,data=Depends(checked)):
         s=study.current(p,data,"rate")
         require(s["status"]=="complete" and len(s["turns"])==cfg.MAX_TURNS)
         s.update(ratings=study.ratings(data),rated_at=store.now(),rating_ms=behavior.number(data,"rating_ms"))
-        study.make_topic(p)
+        study.make_topic(p, data.get("card_location"))
     return redirect(2)
 
 @app.post("/exit")
