@@ -61,9 +61,16 @@ uvicorn.run(main.app,port=int(sys.argv[1]),log_level='error',access_log=False)
                 p.goto(url+'/phase2')
                 p.check('input[name=consent]')
                 p.click('form button.btn-primary')
-                p.click('input[value="onyx"]')
+                assert not p.locator('input[name="voice"],.voice-preview-btn').count()
                 p.click('form[action="/start"] button[type=submit]')
                 for j in range(4):
+                    assert p.locator('#typeExample,#options').count()==0
+                    assert p.locator('#topicBody').inner_text().count('or say if nothing in particular stood out.')==1
+                    if not j:
+                        p.set_viewport_size({"width":390,"height":844})
+                        assert p.locator("#topicBody").is_visible()
+                        assert p.locator("#topicBody").evaluate("el => el.clientHeight > 100 && el.scrollHeight <= el.clientHeight + 2")
+                        p.set_viewport_size({"width":1280,"height":720})
                     p.click('#readyBtn')
                     p.wait_for_selector('#record')
                     if not j:
@@ -123,7 +130,7 @@ with store.connection() as db:
         assert any(t['hesitation_ms'] for t in ts)
         warmups=csvrows(out/'warmups.csv')
         assert len(warmups)==1 and warmups[0]['turn']=='0'
-        assert all(t['tts_voice_used']=='onyx' for t in ts)
+        assert all(t['tts_voice_used']=='nova' for t in ts)
         screen=csvrows(out/'screening.csv')[0]
         assert screen['sharing']=='yes' and screen['audio_publication']=='no'
         for t in ts+warmups:

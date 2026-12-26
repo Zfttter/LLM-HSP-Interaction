@@ -134,7 +134,7 @@ def entry(phase:int,request:Request):
                     reasons=p["exclusions"] if phase==1 else [],
                     report=p["does"]["means"] if phase==2 else {},bfi=p["bfi"] if phase==2 else {})
     if p["stage"]=="intro":
-        return view(request,"intro",phase=2,intro=cfg.UI["introduction_once"],voices=cfg.UI["voices"],
+        return view(request,"intro",phase=2,intro=cfg.UI["introduction_once"],
                     ordered_topics=[cfg.CARDS[k].split("\n\n",1) for k in p["assignment"]["topics"]])
     if p["stage"]=="exit":
         return view(request,"exit",phase=phase,retain=p["consent2"]["audio"])
@@ -166,7 +166,7 @@ def consent(phase:int,request:Request,data=Depends(checked)):
         p[f"consent{phase}"]=dict(at=store.now(),version=cfg.CONSENT_VERSION,notice=cfg.TERMS[phase],
               submission=request.session.get(f"submission{phase}",""),audio=phase==2 and cfg.RETAIN_AUDIO)
         if phase==2:
-            p["consent2"].update(information_version="sage-consent-v1",protocol=cfg.STUDY["version"],capture=behavior.VERSION,
+            p["consent2"].update(information_version="sage-consent-v2",protocol=cfg.STUDY["version"],capture=behavior.VERSION,
                 voice_required=cfg.REQUIRE_VOICE,notes_offered=cfg.ALLOW_NOTE_TEXT,
                 notes=cfg.ALLOW_NOTE_TEXT and data.get("notes")=="yes")
     return redirect(phase)
@@ -188,9 +188,7 @@ def start(request:Request,data=Depends(checked)):
     with store.edit(person(request,2)) as (p,db):
         owner(request,p,2)
         require(p.get("stage")=="intro")
-        voice=data.get("voice","nova")
-        require(voice in cfg.UI["voices"],"Please choose a voice.",422)
-        p["voice"]=voice
+        p["voice"]=providers.TTS_VOICE
         study.make_topic(p)
     return redirect(2)
 
@@ -320,25 +318,19 @@ def speech(request:Request,data=Depends(checked)):
     p=store.get(person(request,2))
     owner(request,p,2)
     kind=data.get("kind","reply")
-    if kind=="sample":
-        require(p["stage"]=="intro")
-        voice=data.get("voice")
-        require(voice in cfg.UI["voices"],"Unknown voice.",422)
-        tag="voice_sample"
+    require(kind in ("greeting","reply"),"Unknown audio request.",422)
+    require(p["stage"] in ("chat","rate"))
+    s=study.current(p,data,p["stage"])
+    voice=providers.TTS_VOICE
+    require(turn_index(data)==len(s["turns"]))
+    if kind=="greeting":
+        require(not s["turns"] and not s.get("warmup"))
+        tag=s["position"]-1
+    elif not s["turns"]:
+        require(s.get("warmup"))
+        tag="warmup_reply"
     else:
-        require(p["stage"] in ("chat","rate"))
-        s=study.current(p,data,p["stage"])
-        voice=s.get("voice","nova")
-        require(turn_index(data)==len(s["turns"]))
-        if kind=="greeting":
-            require(not s["turns"] and not s.get("warmup"))
-            tag=s["position"]-1
-        elif kind=="reply" and not s["turns"]:
-            require(s.get("warmup"))
-            tag="warmup_reply"
-        else:
-            require(kind=="reply" and s["turns"])
-            tag=None
+        tag=None
     try:
         if cfg.PREVIEW:
             # Only pre-rendered, fixed study text. Never call paid services in a preview.

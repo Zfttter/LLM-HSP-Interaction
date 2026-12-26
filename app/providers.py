@@ -6,7 +6,7 @@ from app import config as cfg
 
 STT_MODEL = "whisper-1"
 TTS_MODEL = "tts-1"
-TTS_VOICE = "nova"
+TTS_VOICE = cfg.UI["voices"][0]
 KEYS = {"GPT":"OPENAI_API_KEY","Claude":"ANTHROPIC_API_KEY",
         "Gemini":"GOOGLE_API_KEY","DeepSeek":"DEEPSEEK_API_KEY"}
 BASE = {"GPT":"https://api.openai.com/v1",

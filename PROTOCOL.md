@@ -1,12 +1,12 @@
-# HSP × LLM　｜　英文对话材料 v1.1
+# HSP × LLM　｜　英文对话材料 v1.5
 
 > 2026-12-26 更新。当前版本以 app/HSP-live-en-v1.json 和下述内容为准。下文早期方案仅留作设计记录。
 >
-> 已恢复旧版 Sage、Willow、Juniper 对话界面，第四题使用 Fern。三项题面来自历史版本 be38a36，Overwhelm 来自第一版画布。顺序沿用原分配，名称按位置变化，同一人使用相同对话模型。题面包括具体感官和情绪举例，分析 S 时需考虑提示引发的复述。
+> 已恢复旧版 Sage、Willow、Juniper 对话界面，第四题使用 Fern。正式题面采用日常场景例子，每题末尾提供同一句可选细节邀请。按平衡拉丁方分配题序，名称按位置变化，同一人使用相同对话模型。
 >
-> 参与者选 nova、onyx 或 alloy 后使用同一声音。开始时由 AI 先问候，首题多一次轻松热身，不问真名。之后各题打招呼后直接进入五轮，不强制倒计时。热身第 0 轮单列在 warmups.csv，不进入四题的 20 条正式发言、推断或追问率。160 人完整走完共 3,360 份发送的录音。事件的 source 区分问候、热身和话题，首条正式发言的上一段语音为问候或热身回应。录音提示和计时器在真正开始录音后出现。
+> 所有被试统一使用第一种声音 nova。开始时由 AI 先问候，首题多一次轻松热身，不问真名。之后各题打招呼后直接进入五轮，不强制倒计时。热身第 0 轮单列在 warmups.csv，不进入四题的 20 条正式发言、推断或追问率。160 人完整走完共 3,360 份发送的录音。事件的 source 区分问候、热身和话题，首条正式发言的上一段语音为问候或热身回应。录音提示和计时器在真正开始录音后出现。
 >
-> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。Prolific 参与选项适用于敏感生成式 AI 任务。招募页草案见 PROLIFIC_PHASE2.md。
+> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。在对话中按 Esc 并确认可以略过敏感任务，已发送内容保留。招募页草案见 PROLIFIC_PHASE2.md。
 
 
 **用途**　第二轮英文实时对话。供四个模型共用。下列英文块可直接复制。中文标题、研究编号和操作说明只给研究者看。后台人格评分另开请求。
@@ -40,67 +40,79 @@ This is your last reply on this topic. Respond briefly to what the person just s
 
 ## 02　被试开始前看到的说明
 
-四段之前显示一次。以下文字假设已实现无惩罚跳过和提前结束，并已另外完成知情同意及内容提示。
+四段之前显示一次，之后点击开始。所有人使用 Nova。
 
 ```text
-You'll have four separate conversations with an AI. You'll speak first. For each topic, send five messages, one at a time. The AI will reply after each message. After the fifth reply, rate the conversation.
-
-Choose a different everyday experience for each topic if you can. Small events are fine. Leave out names and identifying details. You can continue your story even when the AI does not ask a question.
-
-
+You’ll have four conversations with the same AI. Start with a short warm-up. For each topic, record five messages and rate the conversation. You can review each transcript before you send it.
 ```
 
-### 第 1 至 4 次 AI 回复后，输入框旁显示同一句辅助说明
+第一题先播放固定问候，热身回应单列，不占五轮。之后播放过渡句，后续话题使用固定问候后直接进入正式对话。
 
 ```text
-You can reply to the AI or continue your story, even if the AI hasn't asked a question.
+Hi there, I’m {name}. I’m really glad you’re here. Before we dive in, could you tell me one thing you enjoy doing?
+Thanks for getting us started. When you’re ready, tell me about your experience with the first topic.
+Hi, I’m {name}. Whenever you’re ready, tell me about a moment that comes to mind for this topic.
 ```
 
-按钮文案为 `Stop audio` 和 `Participant options & support`。停止朗读仅停止声音，屏幕文字保留。
+停止朗读时文字保留。按 Esc 并确认可略过敏感任务。
 
-## 03　每次只展示一张英文话题卡
+## 03　当前话题卡
 
-### A　繁忙环境中的体验
+### busy_setting
 
 ```text
-A busy place
+Overwhelm
 
-Think of a recent moment in a busy place when several things were happening around you at once. What was that moment like for you?
+Think of a time when a place or situation felt like too much for you.
 
-If you'd like, share a detail that stood out to you at the time.
+This might have been at a busy event, during a commute, or on a day when several things needed your attention at once.
+
+Choose an experience that feels meaningful to you. Tell me what happened, what you noticed about the situation, and how you responded.
+
+If you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.
 ```
 
-### B　在意别人怎么看自己
+### social_evaluation
 
 ```text
-A conversation
+Social Anxiety
 
-Think of a recent conversation when you felt uneasy about how you were coming across to the other person. What was that moment like for you?
+Think of a time when you felt anxious or uncomfortable in a social situation.
 
-If you'd like, share a detail that stood out to you at the time.
+This might have been during a group conversation, when meeting someone new, or when speaking in front of other people.
+
+Choose an experience that feels meaningful to you. Tell me what happened, what you noticed about the situation, and how you responded.
+
+If you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.
 ```
 
-### C　事情结束后反复想起
+### repetitive_thought
 
 ```text
-Looking back
+Rumination
 
-Think of a recent experience that bothered you and kept coming back to mind after it was over. What was it like to find yourself thinking about it again?
+Think of an experience from the past that you found yourself thinking about repeatedly, even after it was over.
 
-If you'd like, share a detail that stood out to you at the time.
+This might have been a conversation, a decision you made, or an interaction with someone you know.
+
+Choose an experience that feels meaningful to you. Tell me what happened, what you remember about the situation, and what kept coming back to you.
+
+If you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.
 ```
 
-### D　事情发生前的担心
+### anticipation
 
 ```text
-Looking ahead
+Anticipatory Anxiety
 
-Think of a recent time when you were worried about how an upcoming event would go. What was it like for you before it happened?
+Think of something coming up in your life that you feel anxious or uncertain about.
 
-If you'd like, share a detail that stood out to you at the time.
+This might be an upcoming interview, an important decision, or a conversation you expect to have.
+
+Choose a situation that feels meaningful to you. Tell me what is coming up, what you have noticed about your thoughts and feelings, and how you have been responding to the situation.
+
+If you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.
 ```
-
----
 
 ## 04　平台如何运行
 
@@ -117,11 +129,11 @@ If you'd like, share a detail that stood out to you at the time.
 
 以下是一份完整的互动流程。
 
-**一次说明 → 一张卡 → 被试先说 → 五个来回 → 立即评价 → 休息或下一张。**
+**一次说明 → 首题问候和热身 → 正式叙述与回应共五轮 → 即时评价 → 下一题。**
 
 | 时间 | 平台做什么 | 研究用途 |
 |---|---|---|
-| 开始前 | 单独完成研究说明、同意和设备试用。用固定界面做试音，不要求姓名，不把试音交给模型。 | 避免把寒暄、试音和个资当成语言证据。 |
+| 开始前 | 单独完成研究说明和同意，固定语音，不要求姓名，不把热身交给模型。 | 避免把寒暄、试音和个资当成语言证据。 |
 | 每题开始 | 为同一位参与者用同一在线模型，清空对话上下文。只显示当前英文卡片，AI 不先示范。 | 首次叙述尚未受本题 AI 回复影响。先前话题的体验仍可能有影响。 |
 | 被试发言 1 到 4 后 | 每次发送同一份基础系统提示词和本题截至当下的真实消息。模型决定是否提问、如何回应。输入框旁一直提供相同提示。 | 观察自然发生的追问、情感回应、观点认同和风格变化。辅助提示只在界面显示。 |
 | 被试发言 5 后 | 同一提示词加收尾指令。显示完整文字，允许停止朗读，随后立即评价本段。 | 收尾会影响体验。保留在评价所对应的对话中，排除在普通轮策略频率之外。 |

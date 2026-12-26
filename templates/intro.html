@@ -10,19 +10,10 @@
 <div class="topic-prompt-card lines">{{ prompt }}</div>
 {% endfor %}
 </details>
-<p class="muted">🎧 Use headphones and find a quiet space. Choose a voice for all four conversations.</p>
-{% if preview %}<p class="muted">Local audio samples are available only if installed. Replies are simulated.</p>{% endif %}
+<p class="muted">🎧 Use headphones and find a quiet space.</p>
 <form action="/start" method="post">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<div class="voice-options-row">
-{% for voice in voices %}<div class="voice-option-card {% if loop.first %}selected{% endif %}">
-<label><input type="radio" name="voice" value="{{voice}}" {% if loop.first %}checked{% endif %} required>
-<span class="voice-option-label">Voice {{loop.index}}</span></label>
-<button type="button" class="voice-preview-btn" data-voice="{{voice}}">▶ Preview</button></div>{% endfor %}
-</div>
-<small role="status" id="previewStatus"></small>
 <div class="data-quality-notice">Use your own words. Click the microphone to start and again to stop. Check the transcript, edit or re-record, then press Send. The scratchpad is optional.</div>
 <button type="submit" class="btn btn-primary btn-large">Begin my conversation →</button>
 </form></div>
-<script src="/static/js/voices.js"></script>
 {% endblock %}

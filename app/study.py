@@ -65,7 +65,7 @@ def make_topic(p):
     name=cfg.UI["names"][idx]
     greeting=cfg.UI["first_greeting" if idx==0 else "next_greeting"].format(name=name)
     p["sessions"].append(dict(id=uuid.uuid4().hex,position=idx+1,topic=p["assignment"]["topics"][idx],
-                              name=name,greeting=greeting,voice=p.get("voice","nova"),
+                              name=name,greeting=greeting,voice=cfg.UI["voices"][0],
                               started_at=now(),turns=[],attempts=[],events=[],status="active"))
 
 def current(p, data, stage="chat"):

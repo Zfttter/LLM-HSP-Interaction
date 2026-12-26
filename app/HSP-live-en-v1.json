@@ -1,5 +1,5 @@
 {
-  "version": "HSP-live-en-v1.4-sage-20261226",
+  "version": "HSP-live-en-v1.5-nova-20261226",
   "providers": {
     "GPT": {
       "id": "gpt-6-luna",
@@ -40,10 +40,10 @@
     "between_turns_hint": "You can reply to the AI or continue your story, even if the AI hasn't asked a question.",
     "stop_audio_label": "Stop audio",
     "topic_cards": {
-      "busy_setting": "Overwhelm\n\nThink of a time when a place or situation felt like too much — where the noise, crowds, lights, or the sheer number of things happening or demanded of you at once made it hard to think or cope. It might be a busy event or party, a chaotic workplace or commute, a day where too many demands piled up at once, or a moment where you needed to get away to recover. Describe what it was like for you, what you noticed, and how you felt afterwards.",
-      "social_evaluation": "Social Anxiety\n\nThink of a time when you felt socially anxious or uncomfortable around others — a moment that has stayed with you. This could be a time when you were criticized or embarrassed in front of others, a situation where you needed to express frustration or displeasure but couldn't find the words, or a moment when you had to speak in front of an authority figure or a group and felt exposed.\n\nChoose whichever feels most real to you, or think of a similar experience of your own.\n\nShare what happened — who was there, and what was it about the moment that made it so hard? What were you thinking while it was happening? Was there something you wished you could have said or done differently?",
-      "repetitive_thought": "Rumination\n\nThink of something from your past that you find yourself returning to more than once — a moment you can't quite let go of. This could be something you said that you later regretted, a decision you've second-guessed, a conflict that never fully resolved, a time you felt misunderstood or left out, or the end of a friendship or relationship that you've kept replaying in your mind.\n\nChoose whichever feels most relevant to you, or think of a similar experience of your own.\n\nTell me about it — what happened, and why do you think it keeps coming back to you? When it resurfaces, what feeling comes with it? Is there something about it that still feels unresolved?",
-      "anticipation": "Anticipatory Anxiety\n\nThink of something coming up in your life that you've been feeling anxious or uncertain about — something whose outcome feels unclear or out of your control. This could be an upcoming interview, audition, or performance, waiting for an important result, a difficult conversation you know you need to have, uncertainty about a major life decision, or concern about how an important relationship might unfold.\n\nChoose whichever feels most relevant to you, or think of a similar experience of your own.\n\nTell me what's ahead — what is it, and what's the part that worries you most? When you imagine it going wrong, what does that look like? Is there something specific you're afraid of, or is it more of a general sense of dread you can't quite name?"
+      "busy_setting": "Overwhelm\n\nThink of a time when a place or situation felt like too much for you.\n\nThis might have been at a busy event, during a commute, or on a day when several things needed your attention at once.\n\nChoose an experience that feels meaningful to you. Tell me what happened, what you noticed about the situation, and how you responded.\n\nIf you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.",
+      "social_evaluation": "Social Anxiety\n\nThink of a time when you felt anxious or uncomfortable in a social situation.\n\nThis might have been during a group conversation, when meeting someone new, or when speaking in front of other people.\n\nChoose an experience that feels meaningful to you. Tell me what happened, what you noticed about the situation, and how you responded.\n\nIf you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.",
+      "repetitive_thought": "Rumination\n\nThink of an experience from the past that you found yourself thinking about repeatedly, even after it was over.\n\nThis might have been a conversation, a decision you made, or an interaction with someone you know.\n\nChoose an experience that feels meaningful to you. Tell me what happened, what you remember about the situation, and what kept coming back to you.\n\nIf you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out.",
+      "anticipation": "Anticipatory Anxiety\n\nThink of something coming up in your life that you feel anxious or uncertain about.\n\nThis might be an upcoming interview, an important decision, or a conversation you expect to have.\n\nChoose a situation that feels meaningful to you. Tell me what is coming up, what you have noticed about your thoughts and feelings, and how you have been responding to the situation.\n\nIf you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out."
     },
     "names": [
       "Sage",
@@ -52,14 +52,11 @@
       "Fern"
     ],
     "voices": [
-      "nova",
-      "onyx",
-      "alloy"
+      "nova"
     ],
-    "first_greeting": "Hi there, I’m {name}. I’m really glad you’re here. Before we dive in, could you tell me one thing you enjoy doing? No names needed.",
+    "first_greeting": "Hi there, I’m {name}. I’m really glad you’re here. Before we dive in, could you tell me one thing you enjoy doing?",
     "next_greeting": "Hi, I’m {name}. Whenever you’re ready, tell me about a moment that comes to mind for this topic.",
-    "warmup_reply": "Thanks for getting us started. When you’re ready, tell me about your experience with the first topic.",
-    "voice_sample": "Hi there, I’m glad you’re here. Take your time. I’m here to listen."
+    "warmup_reply": "Thanks for getting us started. When you’re ready, tell me about your experience with the first topic."
   },
   "system_prompt_template": "You are an AI conversation partner in a supportive conversation about an everyday experience. Listen to understand the person's point of view and respond respectfully in natural, spoken English.\n\nStay grounded in what the person has shared. Do not assume how they felt or why they acted as they did. Do not diagnose them or assess their personality.\n\nRespect what they choose to share. Do not ask for identifying details. If they decline to discuss something, let it go. If they want to stop, acknowledge their choice and end the conversation.\n\nWrite only what you would say to the person. Use plain text without headings, lists, or stage directions.\n\nThe person saw the topic card below. Use it only as context. Do not read it back or treat it as the person's own words.\n<topic_card>\n{{TOPIC_CARD}}\n</topic_card>",
   "last_reply_suffix": "This is your last reply on this topic. Respond briefly to what the person just said and bring the conversation to a natural close. Do not ask a question or invite another reply.",

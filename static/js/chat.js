@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const data = $('chat').dataset, demo = data.demo === '1', limit = Number(data.limit);
   const token = document.querySelector('meta[name=csrf-token]').content;
-  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop'), options = $('options');
+  const box = $('message'), rec = $('record'), send = $('send'), stop = $('stop');
   let count = Number(data.count), pending = false, recorder, recorded, original;
   const notes=$('scratchpad'), required=data.voiceRequired==='1';
   const now=()=>Math.round(performance.timeOrigin+performance.now());
@@ -19,11 +19,11 @@
   let epoch = 0, playing, audioAt;
   const status = message => { $('status').textContent = message; };
   const touch = () => { metrics.first_action_at ??= now(); };
-  let warming=data.warmup==='1', typing=false, timer=null, audioSource;
+  let warming=data.warmup==='1', timer=null, audioSource;
   const nextTurn=()=>warming?0:count+1;
   const gate=$('countdownGate'),tip=$('pttTipText'), originalTip=tip.textContent;
   function sync() {
-    const reviewing=!!recorded||typing;
+    const reviewing=!!recorded;
     $('turnLabel').textContent=warming?'Warm-up · not counted':('Your turn '+Math.min(count+1,limit)+' of '+limit);
     $('currentRound').textContent=count;
     document.querySelectorAll('.sage-dot').forEach((dot,i)=>dot.classList.toggle('sage-dot-done',i<count));
@@ -31,10 +31,6 @@
     $('finished').hidden=count<limit;
     $('pttState').hidden=reviewing&&!recorder;
     $('previewState').hidden=!reviewing||!!recorder;
-    if($('typeExample')) $('typeExample').hidden=reviewing||!!recorder||pending;
-    options.elements.namedItem('turn').value=nextTurn();
-    options.hidden=count>=limit;
-    options.querySelector('button').disabled=pending;
     send.disabled=pending||!!recorder||!box.value.trim()||(required&&!recorded);
     box.readOnly=required&&!recorded;
     notes.disabled=pending||count>=limit;
@@ -44,7 +40,7 @@
     $('statusDot').className='sage-status-dot '+(recorder?'recording':pending?'processing':'idle');
     if(!recorder) {
       $('pttLabel').textContent=pending?'Please wait…':'Click to speak';
-      tip.textContent=warming?'A short answer is fine. Click to start, then click again to stop.':originalTip;
+      tip.textContent=originalTip;
     }
   }
   function clock(start) {
@@ -64,7 +60,6 @@
   }
   toggle('topicCollapseBtn','topicBox','collapsed','Show','Hide');
   toggle('sidebarToggleBtn','chat','sidebar-collapsed','▶ Show info','◀ Hide info');
-  if($('typeExample')) $('typeExample').onclick=()=>{typing=true;sync();box.focus();};
   const busy = flag => { pending = flag; sync(); };
   function body(turn, extra={}) {
     const fd = new FormData();
@@ -179,7 +174,7 @@
         } catch(e) {metrics.stt_failures++;event('stt_failed',nextTurn());status(e.message);}
         finally {busy(false);box.focus();}
       };
-      r.start(); recorder=r; started=now(); typing=false;clock(started);
+      r.start(); recorder=r; started=now();clock(started);
       // Once a replacement take starts, never pair the old audio with the next transcript.
       recorded=original=null;box.value='';
       metrics.total_attempts++; metrics.first_record_started_at ??= started;
@@ -210,22 +205,27 @@
     try {
       const res=await api('turn',fd);
       append('user',text); append('assistant',res.reply);
-      count=res.turn;warming=typing=false;box.value='';recorded=original=null;metrics=reset();
+      count=res.turn;warming=false;box.value='';recorded=original=null;metrics=reset();
       status('');sync();play();
     } catch(e) {status(e.message);}
     finally {busy(false);}
   };
-  options.onsubmit=e=>{
-    if (!confirm('Move past this task? Items you already sent remain saved. This will not affect payment.')) {
-      e.preventDefault();
-      return;
-    }
+  // Keyboard access described in study information. No additional chat controls.
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented||pending||count>=limit) return;
+    e.preventDefault();
+    if(!confirm('Leave this topic and continue? Previously sent responses will stay saved.')) return;
+    busy(true);
     finishAudio();
-    if (recorder) {
-      recorder.onstop = null;
+    if(recorder){
+      recorder.onstop=null;
       recorder.stream.getTracks().forEach(t=>t.stop());
+      clearInterval(timer);
     }
-  };
+    const form=$('topicNavigation');
+    form.elements.namedItem('turn').value=nextTurn();
+    form.submit();
+  });
   window.addEventListener('pagehide',()=>{finishAudio();clearInterval(timer);if(recorder){recorder.onstop=null;recorder.stream.getTracks().forEach(t=>t.stop());}});
 
   if(count<limit) event('chat_opened',nextTurn());

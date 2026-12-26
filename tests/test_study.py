@@ -72,6 +72,30 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(self.post("/api/turn",session_id=sid,turn=0,message="repeat").status_code,409)
         self.assertEqual(store.get(self.pid)["sessions"][0]["turns"],[])
 
+    def test_study_voice_and_topic_invitations(self):
+        self.post("/consent/1",consent="yes")
+        self.post("/screen",**answers())
+        self.c.get("/phase2")
+        intro=self.post("/consent/2",consent="yes").text
+        self.assertNotIn('name="voice"',intro)
+        self.assertNotIn('voice-preview',intro)
+        self.assertEqual(self.post('/api/speech',kind='sample',voice='nova').status_code,422)
+        invitation="If you’d like, describe a detail that stood out to you at the time, or say if nothing in particular stood out."
+        self.assertEqual(cfg.UI["voices"],["nova"])
+        for topic,card in cfg.CARDS.items():
+            self.assertTrue(card.endswith(invitation))
+            self.assertEqual(cfg.system_prompt(topic,1).count(invitation),1)
+        r=self.post("/start",voice="alloy")
+        page=r.text
+        sid=value(r,"session_id")
+        self.assertIn('one thing you enjoy doing?',page)
+        self.assertIn('Click to start recording',page)
+        for phrase in ("No names needed","Type a test message","Skip this task","the more detail","A short answer is fine","Participant options"):
+            self.assertNotIn(phrase,page)
+        self.assertEqual(store.get(self.pid)["voice"],"nova")
+        self.assertEqual(self.post("/decline-topic",turn=0,session_id=sid).status_code,200)
+        self.assertEqual(store.get(self.pid)["sessions"][1]["voice"],"nova")
+
     def test_full(self):
         r=self.begin()
         assigned=store.get(self.pid)["assignment"]
@@ -116,7 +140,8 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(p["sharing"],"no")
         self.assertEqual(p["audio_publication"],"no")
         self.assertFalse(p["audio_answered"])
-        self.assertEqual(p["voice"],"onyx")
+        self.assertEqual(p["voice"],"nova")
+        self.assertTrue(all(s["voice"]=="nova" for s in p["sessions"]))
         self.assertEqual(p["sessions"][0]["warmup"]["user"],"fictional warm-up")
         self.assertNotIn("fictional warm-up",str(list(score.jobs(p))))
         self.assertEqual([len(s["ratings"]) for s in p["sessions"]],[14]*4)

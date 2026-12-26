@@ -116,8 +116,7 @@
         <p class="sage-ptt-tip">
           <span class="sage-ptt-tip-icon">💡</span>
           <span class="sage-ptt-tip-text" id="pttTipText">
-            Tip: Take a look at the questions in "Your topic" above to help organize your thoughts in the scratchpad.<br>
-            Try to speak to as many of them as feels natural — the more detail you share, the better.
+            Click to start recording, then click again to stop.
           </span>
         </p>
       </div>
@@ -143,19 +142,15 @@
         </div>
       </div>
 
-      {% if preview and not voice_required %}<button id="typeExample" class="sage-collapse-btn">Type a test message</button>{% endif %}
     </div>
     <div id="finished" class="chat-complete-bar" hidden><a href="/phase2" id="rate" class="sage-ready-btn">Continue to questionnaire →</a></div>
   </div>
 </div>
-<div class="study-tools">
-  <details><summary>Participant options &amp; support</summary>
-    <p>To withdraw, return your submission on Prolific. Contact the study team there if you need help.</p>
-    <form action="/decline-topic" method="post" id="options"><input type="hidden" name="session_id" value="{{s.id}}"><input type="hidden" name="csrf" value="{{csrf}}">
-    <input type="hidden" name="turn" value="{{0 if warmup else s.turns|length+1}}">
-    <button type="submit" class="sage-rerecord-btn">Skip this task without penalty</button></form>
-  </details>
-</div>
+<form hidden id="topicNavigation" action="/decline-topic" method="post">
+  <input type="hidden" name="session_id" value="{{s.id}}">
+  <input type="hidden" name="turn" value="{{0 if warmup else s.turns|length+1}}">
+  <input type="hidden" name="csrf" value="{{csrf}}">
+</form>
 <script src="/static/js/behavior.js?v=2"></script>
-<script src="/static/js/chat.js?v=sage14"></script>
+<script src="/static/js/chat.js?v=nova15"></script>
 {% endblock %}
