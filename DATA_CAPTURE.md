@@ -6,7 +6,7 @@
 >
 > 所有被试统一使用第一种声音 nova。开始时由 AI 先问候，首题多一次轻松热身，不问真名。之后各题打招呼后直接进入五轮，不强制倒计时。热身第 0 轮单列在 warmups.csv，不进入四题的 20 条正式发言、推断或追问率。160 人完整走完共 3,360 份发送的录音。事件的 source 区分问候、热身和话题，首条正式发言的上一段语音为问候或热身回应。录音提示和计时器在真正开始录音后出现。
 >
-> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。在对话中按 Esc 并确认可以略过敏感任务，已发送内容保留。招募页草案见 PROLIFIC_PHASE2.md。
+> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。每题完成五轮并评价后进入下一题。参与者可以退出整个研究。招募页草案见 PROLIFIC_PHASE2.md。
 
 
 每人固定一个对话模型，四个独立话题。正常完成每题五次发言、五次 AI 回复和一次 14 项评价。拒谈、技术失败和整场中断要分别统计。以下是数据能支持的分析，不预设行为与量表有显著相关。历史库缺字段时保留缺失，不能倒推。
@@ -32,7 +32,7 @@
 | 转写查看与修改 | preview_shown_at、stt_wait_ms、edit_ms（转写出现到点发送，含等待）、first_edit_ms、edit_span_ms（首次到最后一次修改）、first_edit_at、last_edit_at、edit_count、transcript_edited。没有修改时首次修改时延留空。edit_char_distance 在浏览器计算去首尾空白后的字符编辑距离，transcript_chars 是原转写字符数。可除以非零原长度。只保留数字及最终文本，不另存原转写。 |
 | 草稿 | draft_started_at、draft_last_edit_at、draft_span_ms、draft_edit_count、draft_revision_count（内容变短的次数）、draft_char_count。笔记同话题保留，每轮重置次数，换题或刷新清空。默认不存正文。 |
 | 服务和播放 | events.csv 包括开始和停止录音、转写成功或失败、页面打开、朗读开始、自然结束、主动停止、取消、失败、接口尝试与状态。take 表示当前录制序号。朗读事件 turn 是被听的 AI 回复轮，下一轮行为的 previous_audio 指向该回复。provider_ms 是模型耗时。tts_model、tts_voice_used 表示配置，实际播放看事件。 |
-| 可靠性 | 页面刷新后草稿和未发出的计数可能丢失。事件通过浏览器尽力发送，不保证断网送达。用 chat_opened、resumed 和事件复核。未发送的旧录音不保留。拒谈保留此前已发出的内容，跳过评价。 |
+| 可靠性 | 页面刷新后草稿和未发出的计数可能丢失。事件通过浏览器尽力发送，不保证断网送达。用 chat_opened、resumed 和事件复核。未发送的旧录音不保留。中途退出不会自动完成本题或生成评价。 |
 
 ## 上线检查
 

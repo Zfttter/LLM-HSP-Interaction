@@ -3,7 +3,7 @@ function topicCardLocation() {
   return matchMedia('(max-width: 760px)').matches ? 'above' : 'left';
 }
 document.addEventListener('formdata', event => {
-  if (['/rate','/decline-topic'].includes(event.target.getAttribute('action'))) {
+  if (event.target.getAttribute('action') === '/rate') {
     event.formData.set('card_location',topicCardLocation());
   }
 });

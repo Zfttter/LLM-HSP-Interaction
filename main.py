@@ -166,7 +166,7 @@ def consent(phase:int,request:Request,data=Depends(checked)):
         p[f"consent{phase}"]=dict(at=store.now(),version=cfg.CONSENT_VERSION,notice=cfg.TERMS[phase],
               submission=request.session.get(f"submission{phase}",""),audio=phase==2 and cfg.RETAIN_AUDIO)
         if phase==2:
-            p["consent2"].update(information_version="sage-consent-v2",protocol=cfg.STUDY["version"],capture=behavior.VERSION,
+            p["consent2"].update(information_version="sage-consent-v3-fixed-topics",protocol=cfg.STUDY["version"],capture=behavior.VERSION,
                 voice_required=cfg.REQUIRE_VOICE,notes_offered=cfg.ALLOW_NOTE_TEXT,
                 notes=cfg.ALLOW_NOTE_TEXT and data.get("notes")=="yes")
     return redirect(phase)
@@ -361,16 +361,6 @@ def event(request:Request,data=Depends(checked)):
                                 client_at=behavior.number(data,"client_at",9999999999999),
                                 take=behavior.number(data,"take",10000)))
     return {"ok":True}
-
-@app.post("/decline-topic")
-def decline_topic(request:Request,data=Depends(checked)):
-    with store.edit(person(request,2)) as (p,db):
-        owner(request,p,2)
-        s,_=existing_turn(p,data)
-        s.pop("pending",None)
-        s.update(status="skipped",ended_at=store.now())
-        study.make_topic(p, data.get("card_location"))
-    return redirect(2)
 
 @app.post("/rate")
 def rate(request:Request,data=Depends(checked)):

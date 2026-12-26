@@ -6,7 +6,7 @@
 >
 > 所有被试统一使用第一种声音 nova。开始时由 AI 先问候，首题多一次轻松热身，不问真名。之后各题打招呼后直接进入五轮，不强制倒计时。热身第 0 轮单列在 warmups.csv，不进入四题的 20 条正式发言、推断或追问率。160 人完整走完共 3,360 份发送的录音。事件的 source 区分问候、热身和话题，首条正式发言的上一段语音为问候或热身回应。录音提示和计时器在真正开始录音后出现。
 >
-> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。在对话中按 Esc 并确认可以略过敏感任务，已发送内容保留。招募页草案见 PROLIFIC_PHASE2.md。
+> sharing 只适用于去标识文字及问卷的学术共享。audio_publication 单独询问是否同意公开包含热身在内的录音，未答按 no 处理，audio_answered 标记是否明确回答。授权记录还包含 sharing_at、sharing_version。没有自动发布、授权或公开文件的功能。公开任何材料前先核对伦理许可、数据处理范围和去标识。每题完成五轮并评价后进入下一题。参与者可以退出整个研究。招募页草案见 PROLIFIC_PHASE2.md。
 
 
 在 Mac 上双击同目录的 **启动双轮预览.command**。网页会打开本机地址。关闭终端或按 Control + C 即可停服。开发目录可以使用旁边旧项目的 Python 环境，启动器不会读取旧项目的密钥或连接其数据库。
@@ -16,7 +16,7 @@
 1. 点 **Start a new practice session**，阅读第一轮说明。点 **Fill example answers** 可以代填 76 个问题。示例的 D、O、E、S 均分依次为 1、2、3、4，招募总分 50。提交后到第一轮完成页。
 2. 点 **Preview the second visit**。同意第二轮说明后，进入四个独立话题。首页的 **Skip to a fictional test case** 可直接创建已完成第一轮的虚构记录。
 3. 预览使用麦克风试操作。录音只返回固定的示例转写，可编辑后发送。回答为模拟文本。本机预览只播放已安装的固定音频。**模拟回答不能用于判断哪家模型更好或哪类话题更容易产生线索。**
-4. 聊完第五轮，点 **Continue to questionnaire** 评价刚才的对话。每题固定五轮。拒绝讨论时跳过该题，不评价，已提交的部分对话保留但不进入自动评分。额外共享不勾选时按拒绝记录。
+4. 聊完第五轮，点 **Continue to questionnaire** 评价刚才的对话。每题固定五轮。额外共享不勾选时按拒绝记录。
 
 预览强制使用本地 SQLite、模拟模型和 DEMO 完成码，可立即进入第二轮。预览入口不适合发布。正式模式关闭模拟账户、示例填答、自动回邀和本地自动放行。
 
@@ -84,7 +84,7 @@ python manage.py export
 - 以合格样本的总分排序，两端各取最接近 27% 的整数人，中间其余全部保留为候选。并列先按种子打散，再在各层随机抽取 52 / 56 / 52。每个模型共 40 人，各层尽量平衡四种顺序。任一层人数不足时只允许查看计划。正式默认每个人提交后满 72 小时才可进入第二轮。已入选不代表已发放邀请。
 - 导出写入 `exports/环境-时间/`，每次新建。打开 **overview.html** 可查看筛选分布、模型分配及不同位置的耗时和回答长度。PRIVATE_invitations.csv 含独立联系名单，PRIVATE_first16.csv 从 16 种组合各取一名，是 160 个名额的子集。两份名单都要筛选 interval_met 为 True、started 为 False 的记录。只将选中的 prolific_id 一列填入第二轮的 [Prolific Custom allowlist](https://researcher-help.prolific.com/en/articles/445163-how-can-i-invite-specific-participants-to-my-study)，不要上传其他列或筛选结果。确认名额和名单后再发布。已发布研究的允许名单不能删除成员。Prolific 会给名单内被试发送邮件，符合条件的人也能在 [Studies 页面](https://participant-help.prolific.com/en/articles/445023-how-will-i-know-when-there-are-new-studies)查看。站内消息仅作为额外提醒。本地导出不会发送邀请。保留首批名单，避免重复邀请。
 - 仅在确认原邀请已过期、被试尚未开始第二轮时，用 `python manage.py replace --sid 研究编号` 查看同层候补。加 `--commit` 才会替换原资格并沿用相同模型与顺序。随后重新导出。回邀候选与分析表分开，需映射时仅在受控数据库中查询 pid、sid。
-- screening.csv 存每题值和四维均分，topics.csv 按题含位置、是否跳过、收尾和评价，turns.csv 存最终文本与完整模型回复，events.csv 存调用尝试及朗读事件。按 sid、session_id、turn 关联。统计普通轮时排除 closing 为 True 的记录。敏感文本仍需人工去标识，不能将导出表直接公开。导出为表格软件安全起见，对可能作为公式的文本加前缀单引号，库内保留原文。原始音频和 Prolific ID 不进入分析表，录音对象路径可在私有 turns.csv 中关联。
+- screening.csv 存每题值和四维均分，topics.csv 按题含位置、完成状态、收尾和评价，turns.csv 存最终文本与完整模型回复，events.csv 存调用尝试及朗读事件。按 sid、session_id、turn 关联。统计普通轮时排除 closing 为 True 的记录。敏感文本仍需人工去标识，不能将导出表直接公开。导出为表格软件安全起见，对可能作为公式的文本加前缀单引号，库内保留原文。原始音频和 Prolific ID 不进入分析表，录音对象路径可在私有 turns.csv 中关联。
 
 ## 单独进行离线评分
 

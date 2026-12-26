@@ -221,22 +221,6 @@
     } catch(e) {status(e.message);}
     finally {busy(false);}
   };
-  // Keyboard access described in study information. No additional chat controls.
-  document.addEventListener('keydown',e=>{
-    if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented||pending||count>=limit) return;
-    e.preventDefault();
-    if(!confirm('Leave this topic and continue? Previously sent responses will stay saved.')) return;
-    busy(true);
-    finishAudio();
-    if(recorder){
-      recorder.onstop=null;
-      recorder.stream.getTracks().forEach(t=>t.stop());
-      clearInterval(timer);
-    }
-    const form=$('topicNavigation');
-    form.elements.namedItem('turn').value=nextTurn();
-    form.submit();
-  });
   window.addEventListener('pagehide',()=>{finishAudio();clearInterval(timer);if(recorder){recorder.onstop=null;recorder.stream.getTracks().forEach(t=>t.stop());}});
 
   if(count<limit) event('chat_opened',nextTurn());

@@ -30,6 +30,8 @@ def answers():
                 ai_usage="often",mental_health_screening="no")
 
 def value(r,name):
+    if name=="session_id":
+        return re.search(r'id="chat" data-id="([^"]+)"',r.text)[1]
     return re.search(f'name="{name}" value="([^"]+)"',r.text)[1]
 
 class StudyTests(unittest.TestCase):
@@ -50,6 +52,8 @@ class StudyTests(unittest.TestCase):
         notice=self.c.get("/phase2").text
         for phrase in ("Conversations with AI","Five voice messages","US $8","return your submission"):
             self.assertIn(phrase,notice)
+        for phrase in ("press esc", "move past a topic", "skip this topic", "decline a topic"):
+            self.assertNotIn(phrase,notice.lower())
         self.assertIn("warm-up",self.post("/consent/2",consent="yes").text.replace("&#39;","'"))
         r=self.post("/start",voice="onyx")
         sid=value(r,"session_id")
@@ -93,8 +97,9 @@ class StudyTests(unittest.TestCase):
         for phrase in ("No names needed","Type a test message","Skip this task","the more detail","A short answer is fine","Participant options"):
             self.assertNotIn(phrase,page)
         self.assertEqual(store.get(self.pid)["voice"],"nova")
-        self.assertEqual(self.post("/decline-topic",turn=0,session_id=sid).status_code,200)
-        self.assertEqual(store.get(self.pid)["sessions"][1]["voice"],"nova")
+        self.assertEqual(self.post("/decline-topic",turn=0,session_id=sid).status_code,404)
+        self.assertEqual(len(store.get(self.pid)["sessions"]),1)
+        self.assertNotIn("topicNavigation",page)
 
     def test_cues_follow_topic_and_layout_in_text_and_speech(self):
         from main import fixed_speech
@@ -184,6 +189,12 @@ class StudyTests(unittest.TestCase):
                 self.assertEqual(len(list(csv.DictReader(stream))),size)
         self.assertIn(self.pid,(folder/"PRIVATE_invitations.csv").read_text())
 
+    def test_no_topic_bypass(self):
+        root=Path(__file__).resolve().parents[1]
+        for name in ("static/js/chat.js","static/js/forms.js","templates/chat.html","templates/consent.html","PROLIFIC_PHASE2.md"):
+            with self.subTest(name=name):
+                self.assertNotRegex((root/name).read_text(),r"(?i)decline-topic|topicNavigation|press esc|escape|move past a topic|skip (this |a )?topic|leave this topic")
+
     def test_guards(self):
         self.assertEqual(self.c.post("/screen",data=answers()).status_code,403)
         self.assertEqual(self.post("/screen",**answers()).status_code,403)
@@ -197,7 +208,7 @@ class StudyTests(unittest.TestCase):
         self.c.get("/phase1")
         self.assertEqual(self.post("/screen",**answers()).status_code,409)
 
-    def test_decline_retry_audio(self):
+    def test_fixed_topic_retry_audio(self):
         r=self.begin()
         sid=value(r,"session_id")
         self.assertNotIn('id="endBtn"',r.text)
@@ -214,23 +225,20 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(self.post("/end",turn=2,session_id=sid,reason="early").status_code,404)
         self.assertEqual(self.post("/rate",session_id=sid,**dict.fromkeys(RATINGS,3)).status_code,409)
         self.assertEqual(self.post("/exit").status_code,409)
-        r=self.post("/decline-topic",turn=2,session_id=sid)
-        self.assertEqual(self.post("/decline-topic",turn=2,session_id=sid).status_code,409)
-        for _ in range(3):
-            self.assertNotIn("final edited text",r.text)
-            r=self.post("/decline-topic",session_id=value(r,"session_id"),turn=1)
-        self.assertIn("Final reflections",r.text)
-        self.assertIn("DEMO-2",self.post("/exit",sharing="no").text)
+        self.assertEqual(self.post("/decline-topic",turn=2,session_id=sid).status_code,404)
+        self.assertEqual(self.post("/exit",sharing="no").status_code,409)
+        self.assertEqual(value(self.c.get("/phase2"),"session_id"),sid)
         p=store.get(self.pid)
         self.assertEqual(list(score.jobs(p)),[])
-        self.assertTrue(all(s["status"]=="skipped" and "ratings" not in s for s in p["sessions"]))
+        self.assertEqual(len(p["sessions"]),1)
+        self.assertEqual(p["sessions"][0]["status"],"active")
         first=p["sessions"][0]
         self.assertEqual([a["status"] for a in first["attempts"]],["ok","failed","ok"])
         self.assertEqual(first["events"][0]["ms"],400)
         self.assertEqual(first["turns"][0]["user"],"final edited text")
         self.assertTrue(first["turns"][0]["transcript_edited"])
         self.assertFalse(first["turns"][0]["audio_saved"])
-        self.assertTrue(all("ratings" not in s for s in p["sessions"][1:]))
+        self.assertNotIn("ratings",first)
 
     def test_scoring(self):
         results=study.screen(answers())
@@ -303,7 +311,10 @@ class StudyTests(unittest.TestCase):
         with patch.object(cfg,"RETAIN_AUDIO",True):
             page=self.begin()
             for i in range(4):
-                page=self.post("/decline-topic",session_id=value(page,"session_id"),turn=1)
+                sid=value(page,"session_id")
+                for turn in range(1,6):
+                    self.assertEqual(self.post("/api/turn",session_id=sid,turn=turn,message="fictional answer").status_code,200)
+                page=self.post("/rate",session_id=sid,**dict.fromkeys(RATINGS,3))
             self.assertIn('name="audio_publication"',page.text)
             self.assertEqual(self.post("/exit",sharing="no",audio_publication="maybe").status_code,422)
             self.assertIn("DEMO-2",self.post("/exit",sharing="no",audio_publication="yes").text)
